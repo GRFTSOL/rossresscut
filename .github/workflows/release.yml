@@ -223,13 +223,28 @@ jobs:
           export FFPROBE_BIN=$(find deps/ffmpeg -name ffprobe.exe | head -1)
           ./scripts/package-windows.sh
 
+      - name: Build the lite package
+        shell: bash
+        env:
+          PACKAGE_SKIP_CHECKS: 1
+          PACKAGE_LITE: 1
+        run: |
+          set -euo pipefail
+          if [[ -n ${VCToolsInstallDir:-} ]]; then
+            export PATH="$(cygpath -u "$VCToolsInstallDir")bin/HostX64/x64:$PATH"
+            export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="${VCToolsInstallDir}bin/HostX64/x64/link.exe"
+          fi
+          export MPV_LIBRARY_DIR=$(cygpath -w "$PWD/dist/mpv-lib")
+          export MPV_DLL=$(find deps/mpv -name libmpv-2.dll | head -1)
+          ./scripts/package-windows.sh
+
       - name: Upload the package artifact
         uses: actions/upload-artifact@v7
         with:
           name: windows-package
           path: |
-            dist/*windows-x64.zip
-            dist/*windows-x64.zip.sha256
+            dist/*windows-x64*.zip
+            dist/*windows-x64*.zip.sha256
           if-no-files-found: error
 
       - name: Attach to the release
@@ -244,4 +259,4 @@ jobs:
             echo "release $TAG does not exist yet; the package stays in the workflow artifacts" >&2
             exit 0
           fi
-          gh release upload "$TAG" dist/*windows-x64.zip dist/*windows-x64.zip.sha256 --clobber
+          gh release upload "$TAG" dist/*windows-x64*.zip dist/*windows-x64*.zip.sha256 --clobber

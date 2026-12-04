@@ -25,6 +25,14 @@ if [[ -z $version ]]; then
     exit 1
 fi
 
+# A lite package ships only the executable, so it does not need the external
+# FFmpeg binaries unless the test gate still runs.
+lite=${PACKAGE_LITE:-0}
+needs_ffmpeg=1
+if [[ $lite == 1 && ${PACKAGE_SKIP_CHECKS:-0} == 1 ]]; then
+    needs_ffmpeg=0
+fi
+
 if [[ -z ${MPV_LIBRARY_DIR:-} ]]; then
     echo "error: set MPV_LIBRARY_DIR to the directory containing mpv.lib" >&2
     echo "       generate it with scripts/mpv-import-lib.sh" >&2
@@ -45,15 +53,20 @@ if [[ -z $mpv_dll || ! -s $mpv_dll ]]; then
     exit 1
 fi
 
-ffmpeg_bin=${FFMPEG_BIN:-$(command -v ffmpeg || true)}
-ffprobe_bin=${FFPROBE_BIN:-$(command -v ffprobe || true)}
-if [[ -z $ffmpeg_bin ]]; then
-    echo "error: ffmpeg.exe not found; set FFMPEG_BIN" >&2
-    exit 1
-fi
-if [[ -z $ffprobe_bin ]]; then
-    echo "error: ffprobe.exe not found; set FFPROBE_BIN" >&2
-    exit 1
+if [[ $needs_ffmpeg == 1 ]]; then
+    ffmpeg_bin=${FFMPEG_BIN:-$(command -v ffmpeg || true)}
+    ffprobe_bin=${FFPROBE_BIN:-$(command -v ffprobe || true)}
+    if [[ -z $ffmpeg_bin ]]; then
+        echo "error: ffmpeg.exe not found; set FFMPEG_BIN" >&2
+        exit 1
+    fi
+    if [[ -z $ffprobe_bin ]]; then
+        echo "error: ffprobe.exe not found; set FFPROBE_BIN" >&2
+        exit 1
+    fi
+else
+    ffmpeg_bin=
+    ffprobe_bin=
 fi
 
 # Integration test binaries live in target/debug/deps and load the DLL from
@@ -77,25 +90,37 @@ if [[ $(head -c 2 target/release/rossresscut.exe) != "MZ" ]]; then
 fi
 
 stage="dist/rossresscut-$version-windows-x64"
+if [[ $lite == 1 ]]; then
+    stage="$stage-lite"
+fi
 rm -rf "$stage"
 mkdir -p "$stage"
 cp target/release/rossresscut.exe "$stage/"
-cp "$mpv_dll" "$stage/libmpv-2.dll"
-cp "$ffmpeg_bin" "$stage/ffmpeg.exe"
-cp "$ffprobe_bin" "$stage/ffprobe.exe"
+if [[ $lite != 1 ]]; then
+    cp "$mpv_dll" "$stage/libmpv-2.dll"
+    cp "$ffmpeg_bin" "$stage/ffmpeg.exe"
+    cp "$ffprobe_bin" "$stage/ffprobe.exe"
+fi
 cp LICENSE ATTRIBUTION.md "$stage/"
-sed -e "s/@VERSION@/$version/g" -e "s/@DATE@/$(date +%Y-%m-%d)/g" \
-    packaging/README-WINDOWS.txt > "$stage/README-WINDOWS.txt"
+readme=packaging/README-WINDOWS.txt
+if [[ $lite == 1 ]]; then
+    readme=packaging/README-WINDOWS-lite.txt
+fi
+sed -e "s/@APP@/MyApp/g" -e "s/@VERSION@/$version/g" -e "s/@DATE@/$(date +%Y-%m-%d)/g" \
+    "$readme" > "$stage/README-WINDOWS.txt"
 
-for file in rossresscut.exe libmpv-2.dll ffmpeg.exe ffprobe.exe LICENSE \
-    ATTRIBUTION.md README-WINDOWS.txt; do
+required=(rossresscut.exe LICENSE README-WINDOWS.txt)
+if [[ $lite != 1 ]]; then
+    required+=(libmpv-2.dll ffmpeg.exe ffprobe.exe)
+fi
+for file in "${required[@]}"; do
     if [[ ! -s "$stage/$file" ]]; then
         echo "error: packaging did not produce $stage/$file" >&2
         exit 1
     fi
 done
 
-zip_path="dist/rossresscut-$version-windows-x64.zip"
+zip_path="dist/$(basename "$stage").zip"
 rm -f "$zip_path"
 if command -v bsdtar >/dev/null 2>&1; then
     bsdtar -a -c -f "$zip_path" -C dist "$(basename "$stage")"
