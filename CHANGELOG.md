@@ -1,0 +1,67 @@
+# Changelog
+
+Notable changes per release. Release notes with artifact checksums live on the
+GitHub releases page.
+
+## Unreleased
+
+### Added
+
+- Keyframe stepping, bound to `Alt+←` / `Alt+→`, with buttons outside the
+  second-step buttons.
+- `Alt+E` opens the export panel; pressing it again runs the export.
+- Accent colour (`accent_color` in `[general]`), applied to selected tabs,
+  progress bars, combo selections and focused fields. Segment colours keep
+  their own palette.
+- The settings window resizes to the current page on tab switch, capped at the
+  width of the two-column shortcut list.
+- Waveform analysis progress is drawn on the timeline.
+- About window: centred title with aligned version and licence rows.
+- This changelog.
+
+### Changed
+
+- Previous / next second are now `Shift+←` / `Shift+→`; `Alt+←` / `Alt+→` moved
+  to keyframe stepping.
+- Keyframe buttons use fast-forward / rewind icons; second-step buttons use
+  step-forward / backward icons.
+
+### Fixed
+
+- Source chapters no longer mix into the chapters generated for a multi-segment
+  export.
+- Selecting a segment in the list no longer moves the playhead.
+- Wheel seeking keeps working after an `Alt` shortcut on Windows.
+
+## 0.4.3
+
+- Fixed wheel seeking after `Alt` shortcuts on Windows (timeline, preview and
+  volume popup).
+- Selecting a segment in the right-hand list no longer moves the playhead.
+- Documentation translated to English; Chinese originals kept as `*_ZH.md`.
+- README rewritten with a screenshot; machine-specific setup moved to
+  `docs/local-environment.md`.
+- The Windows portable package is now built by GitHub Actions on `v*` tags.
+
+## 0.4.2
+
+- Windows title bar merged with the menu bar; menu layout and bottom row reworked.
+- Batch queue and playback info toggles moved to the View menu; settings moved to
+  Tools.
+- Settings window became a separate OS window with General / Preview / Export /
+  Shortcuts tabs; the preview tab selects the libmpv hwdec backend.
+- Previous / next second became buttons; frame stepping kept on `,` / `.`.
+- Volume button and popup reworked.
+- The executed-ffmpeg-commands window lists every command of the session.
+- Fixed the silence dialog staying in the "analysing" state after analysis ended.
+- About window lists third-party licences.
+
+## 0.4.1
+
+- Wheel seek uses a fixed step (6.67 s by default) instead of keyframes;
+  configurable in settings and stored as `[preview] seek_step_micros`.
+- `Ctrl` + wheel seeks ±10 s.
+- Settings window scrolls, with a width cap; shortcuts are laid out in two paired
+  columns with click-to-record and `Backspace` to clear.
+- Scene detection shows progress; cancelling kills FFmpeg.
+- Multi-size `.ico` application icon embedded in the executable.

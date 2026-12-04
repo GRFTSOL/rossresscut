@@ -135,6 +135,12 @@ The UI is not allowed to modify domain state directly.
 - The "Preview" tab provides decoder backend selection: libmpv's `auto-safe` / `auto` /
   `d3d11va` / `nvdec` / `cuda` / `vaapi` / `no` (only items available on the current
   platform are listed) plus external FFmpeg; switching rebuilds the preview immediately.
+- Switching settings tabs resizes the window to the current page; the width is capped at
+  the two-column shortcut list.
+- Settings → General → accent colour takes `#RRGGBB` and only affects selected tabs,
+  progress bars, combo selections and focused fields, never segment colours.
+- While the waveform is extracted, the bottom of the timeline shows the progress.
+- The About window uses a centred title and aligned version / licence rows.
 - Primary dialog actions can be confirmed with Enter; when a text box has focus, Enter
   is still delivered to the text box, and only the topmost window responds.
 - The "View" menu provides fullscreen and reset / increase / decrease font size; the

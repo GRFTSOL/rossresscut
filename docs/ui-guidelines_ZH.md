@@ -118,11 +118,15 @@ UI 不允许直接修改领域状态。
 - “预览”tab 提供解码后端选择：libmpv 的 `auto-safe` / `auto` / `d3d11va` /
   `nvdec` / `cuda` / `vaapi` / `no`（只列当前平台可用项）以及外部
   FFmpeg；切换后立即重建预览。
+- 切换设置 tab 时，窗口按当前页面内容调整大小；宽度上限为两列快捷键的宽度。
+- 设置 → 常规 → 强调色使用 `#RRGGBB`，只影响选中的 tab、进度条、下拉栏选中项与
+  聚焦的输入框，不影响片段颜色。
+- 波形分析进行时，时间轴底部按比例显示分析进度。
+- 关于窗口使用居中标题与对齐的版本 / 许可证两行。
 - 对话框主操作可用 Enter 确认；文本框获得焦点时 Enter 仍交给文本框，且只有最顶层窗口响应。
 - “查看”菜单提供全屏、复位 / 增大 / 减小字体大小；设置入口在工具菜单。
-- Default shortcuts are listed in `README.md`; menu commands without a default can also be bound
-  here. Settings are persisted as TOML to `$XDG_CONFIG_HOME/rossresscut/config.toml` (falling
-  back to `~/.config`).
+- 默认快捷键见 `README.md`；菜单中未分配默认键的命令也可以在此绑定。设置以 TOML
+  持久化到 `$XDG_CONFIG_HOME/rossresscut/config.toml`（回退到 `~/.config`）。
 - 侧栏的播放信息默认隐藏，由“查看 > 显示播放信息”切换；信息只显示解码器（实际 hwdec）、帧、
   视频、音频。下方是 Segments / Chapters 两个 tab，默认 Segments。
 - 音量按钮固定为 32×24：图标随音量变化，但按钮矩形和弹窗锚点不得随图标宽度移动；

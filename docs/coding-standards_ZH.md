@@ -148,6 +148,7 @@ let first = segments.first().unwrap();
 - `GOALS.md`：产品目标与非目标。
 - `PLANS.md`：阶段划分与当前任务。
 - `docs/history/completed-phases.md`：已完成阶段的任务、验证记录与已知限制。
+- `CHANGELOG.md`：每个版本的主要变更。
 - `CONTRIBUTING.md`：贡献流程。
 - `RELEASING.md`：发布流程。
 - `docs/architecture.md`：分层与数据流。

@@ -57,8 +57,8 @@ in-process, mark segments on the timeline, and export them without re-encoding.
 
 - Project files (`*.rrc`) store the timeline; autosave can write next to the source file.
 - Settings live in their own window, split into *General / Preview / Export / Shortcuts* tabs:
-  theme, UI language (English / 简体中文), font family and zoom, preview backend, seek step, and
-  export defaults.
+  theme, accent colour, UI language (English / 简体中文), font family and zoom, preview backend,
+  seek step, and export defaults.
 - **45 keyboard actions, all rebindable**. Start recording by clicking a binding and press
   `Backspace` to clear it.
 
@@ -81,7 +81,7 @@ in-process, mark segments on the timeline, and export them without re-encoding.
 | Delete segment | `Delete` | Previous / next second | `Shift+←` / `Shift+→` |
 | Clear markers | `Escape` | Previous / next keyframe | `Alt+←` / `Alt+→` |
 | Close media | `Ctrl+W` | Previous / next frame | `,` / `.` |
-| Open settings | `Ctrl+,` | | |
+| Open settings | `Ctrl+,` | Export panel / run export | `Alt+E` |
 | Auto cut silence | `Alt+S` | | |
 
 Everything in the menus can be bound too; unassigned actions simply have no default.
@@ -142,6 +142,7 @@ Run the full local gate (fmt, clippy twice, all tests, build):
 [general]
 follow_system_theme = true   # when false, `theme` is used
 theme = "dark"               # or "light"
+accent_color = ""           # e.g. "#4f8cff"; empty follows the theme
 language = "en"              # or "zh_hans"
 font_zoom = 1.0
 
@@ -192,6 +193,7 @@ with GPLv3. The full list, including the bundled font, is in [`ATTRIBUTION.md`](
 | Completed phase records | [`docs/history/completed-phases.md`](docs/history/completed-phases.md) |
 | Architecture decisions | [`docs/decisions/`](docs/decisions/) |
 | Release process | [`RELEASING.md`](RELEASING.md) |
+| Changelog | [`CHANGELOG.md`](CHANGELOG.md) |
 
 ## Status
 

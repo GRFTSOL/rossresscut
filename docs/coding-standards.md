@@ -164,6 +164,7 @@ observed:
 - `PLANS.md`: phase breakdown and current tasks.
 - `docs/history/completed-phases.md`: tasks, verification records and known limitations of
   completed phases.
+- `CHANGELOG.md`: notable changes per release.
 - `CONTRIBUTING.md`: contribution process.
 - `RELEASING.md`: release process.
 - `docs/architecture.md`: layering and data flow.

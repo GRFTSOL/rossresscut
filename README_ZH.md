@@ -48,7 +48,7 @@ Linux。工作流对齐 LosslessCut：打开媒体、进程内预览、在时间
 ### 项目与设置
 
 - 项目文件（`*.rrc`）保存时间轴；自动保存可以写到源文件所在目录。
-- 设置是独立窗口，分为 *常规 / 预览 / 导出 / 快捷键* 四个 tab：主题、界面语言（English /
+- 设置是独立窗口，分为 *常规 / 预览 / 导出 / 快捷键* 四个 tab：主题、强调色、界面语言（English /
   简体中文）、字体与缩放、预览后端、跳转步长、导出默认值。
 - **45 个快捷键动作，全部可改键**。点击绑定开始录制，录制时按 `Backspace` 清空。
 
@@ -71,7 +71,7 @@ Linux。工作流对齐 LosslessCut：打开媒体、进程内预览、在时间
 | 删除片段 | `Delete` | 上一秒 / 下一秒 | `Shift+←` / `Shift+→` |
 | 清除标记 | `Escape` | 上一关键帧 / 下一关键帧 | `Alt+←` / `Alt+→` |
 | 关闭媒体 | `Ctrl+W` | 上一帧 / 下一帧 | `,` / `.` |
-| 打开设置 | `Ctrl+,` | | |
+| 打开设置 | `Ctrl+,` | 导出面板 / 执行导出 | `Alt+E` |
 | 基于音量自动切分 | `Alt+S` | | |
 
 菜单里的命令同样可以绑定；没有默认键的动作就是未分配。
@@ -130,6 +130,7 @@ cargo build --release
 [general]
 follow_system_theme = true   # 为 false 时使用下面的 theme
 theme = "dark"               # 或 "light"
+accent_color = ""           # 如 "#4f8cff"；留空跟随主题
 language = "en"              # 或 "zh_hans"
 font_zoom = 1.0
 
@@ -180,6 +181,7 @@ add_cut = "Alt+I"
 | 已完成阶段记录 | [`docs/history/completed-phases_ZH.md`](docs/history/completed-phases_ZH.md) |
 | 架构决策 | [`docs/decisions/`](docs/decisions/) |
 | 发布流程 | [`RELEASING.md`](RELEASING_ZH.md) |
+| 变更记录 | [`CHANGELOG.md`](CHANGELOG_ZH.md) |
 
 ## 状态
 
