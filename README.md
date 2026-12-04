@@ -57,8 +57,8 @@ in-process, mark segments on the timeline, and export them without re-encoding.
 
 - Project files (`*.rrc`) store the timeline; autosave can write next to the source file.
 - Settings live in their own window, split into *General / Preview / Export / Shortcuts* tabs:
-  theme, accent colour, UI language (English / 简体中文), font family and zoom, preview backend,
-  seek step, and export defaults.
+  theme, UI language (English / 简体中文), font family and zoom, preview backend, seek step, and
+  export defaults.
 - **45 keyboard actions, all rebindable**. Start recording by clicking a binding and press
   `Backspace` to clear it.
 
@@ -142,7 +142,6 @@ Run the full local gate (fmt, clippy twice, all tests, build):
 [general]
 follow_system_theme = true   # when false, `theme` is used
 theme = "dark"               # or "light"
-accent_color = ""           # e.g. "#4f8cff"; empty follows the theme
 language = "en"              # or "zh_hans"
 font_zoom = 1.0
 
@@ -158,6 +157,13 @@ smart_cut = false
 play_pause = "Space"
 add_cut = "Alt+I"
 ```
+
+## Logs
+
+A release build has no console. Every session writes `rossresscut.log` and panic
+reports go to `crash.log`, both under `%LOCALAPPDATA%\rossresscut\` on Windows
+or `$XDG_STATE_HOME/rossresscut/` (`~/.local/state` otherwise). The log holds the
+current session only and is overwritten on start.
 
 ## Limitations
 

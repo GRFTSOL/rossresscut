@@ -48,7 +48,7 @@ Linux。工作流对齐 LosslessCut：打开媒体、进程内预览、在时间
 ### 项目与设置
 
 - 项目文件（`*.rrc`）保存时间轴；自动保存可以写到源文件所在目录。
-- 设置是独立窗口，分为 *常规 / 预览 / 导出 / 快捷键* 四个 tab：主题、强调色、界面语言（English /
+- 设置是独立窗口，分为 *常规 / 预览 / 导出 / 快捷键* 四个 tab：主题、界面语言（English /
   简体中文）、字体与缩放、预览后端、跳转步长、导出默认值。
 - **45 个快捷键动作，全部可改键**。点击绑定开始录制，录制时按 `Backspace` 清空。
 
@@ -130,7 +130,6 @@ cargo build --release
 [general]
 follow_system_theme = true   # 为 false 时使用下面的 theme
 theme = "dark"               # 或 "light"
-accent_color = ""           # 如 "#4f8cff"；留空跟随主题
 language = "en"              # 或 "zh_hans"
 font_zoom = 1.0
 
@@ -146,6 +145,12 @@ smart_cut = false
 play_pause = "Space"
 add_cut = "Alt+I"
 ```
+
+## 日志
+
+发布版没有控制台。每次运行会写入 `rossresscut.log`，panic 记录写入 `crash.log`，都在
+Windows 的 `%LOCALAPPDATA%\rossresscut\` 或其他平台的 `$XDG_STATE_HOME/rossresscut/`
+（通常 `~/.local/state`）。日志只保留当前会话，启动时覆盖。
 
 ## 已知限制
 

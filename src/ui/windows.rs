@@ -15,7 +15,7 @@ use crate::media::process::CommandPurpose;
 
 use super::dialogs::DirectoryTarget;
 use super::i18n::{Language, fill};
-use super::settings::{detect_system_theme, parse_accent_color, save_settings, theme_label};
+use super::settings::{detect_system_theme, save_settings, theme_label};
 use super::shortcuts::SETTINGS_ROWS;
 use super::{
     FONT_ZOOM_STEP, MAX_FONT_ZOOM, MIN_FONT_ZOOM, RossresscutApp, ShortcutAction, Strings,
@@ -472,17 +472,12 @@ impl RossresscutApp {
         ui.separator();
         ui.horizontal(|ui| {
             for tab in SettingsTab::ALL {
-                if ui
-                    .selectable_value(&mut self.settings_tab, tab, tab.label(strings))
-                    .changed()
-                {
-                    self.settings_resize_pending = true;
-                }
+                ui.selectable_value(&mut self.settings_tab, tab, tab.label(strings));
             }
         });
         ui.separator();
 
-        let page = egui::ScrollArea::vertical()
+        egui::ScrollArea::vertical()
             .id_salt("settings_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| match self.settings_tab {
@@ -491,16 +486,6 @@ impl RossresscutApp {
                 SettingsTab::Export => self.export_settings_ui(ui, strings),
                 SettingsTab::Shortcuts => self.shortcut_settings_ui(ui, strings),
             });
-
-        if self.settings_resize_pending {
-            self.settings_resize_pending = false;
-            // Size the window to the page, clamped so the shortcut list can
-            // show both columns without stretching wider than that.
-            let width = (page.content_size.x + 48.0).clamp(560.0, 760.0);
-            let height = (page.content_size.y + 96.0).clamp(400.0, 720.0);
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
-        }
     }
 
     fn general_settings_ui(&mut self, ui: &mut egui::Ui, strings: &Strings) {
@@ -545,21 +530,6 @@ impl RossresscutApp {
                         );
                     }
                 });
-        });
-
-        ui.horizontal(|ui| {
-            ui.label(strings.accent_color.as_str());
-            ui.add(
-                egui::TextEdit::singleline(&mut self.settings.accent_color)
-                    .desired_width(110.0)
-                    .hint_text("#4f8cff"),
-            )
-            .on_hover_text(strings.accent_color_hint.as_str());
-            if let Some(color) = parse_accent_color(&self.settings.accent_color) {
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
-                ui.painter().rect_filled(rect, 4.0, color);
-            }
         });
 
         ui.separator();

@@ -194,8 +194,6 @@
   "subtitle_keep_partial": "保留被片段边界截断的字幕",
   "subtitle_keep_partial_hint": "关闭：跨越切点的字幕会被丢弃。开启：裁剪到片段范围内。",
   "subtitle_stream": "字幕",
-  "accent_color": "强调色",
-  "accent_color_hint": "#RRGGBB；留空则跟随主题。影响选中的 tab、进度条、下拉栏选中项与聚焦的输入框边框，不影响片段颜色。",
   "theme": "主题",
   "theme_dark": "深色",
   "theme_light": "浅色",

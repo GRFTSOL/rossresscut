@@ -18,8 +18,52 @@ use env_logger::Env;
 /// The `RUST_LOG` environment variable overrides the default.
 /// Returns an error if a logger has already been installed for this process.
 pub fn init() -> Result<(), log::SetLoggerError> {
-    env_logger::Builder::from_env(Env::default().default_filter_or("warn,rossresscut=info"))
-        .try_init()
+    let mut builder =
+        env_logger::Builder::from_env(Env::default().default_filter_or("warn,rossresscut=info"));
+    if let Some(file) = open_log_file() {
+        builder.target(env_logger::Target::Pipe(Box::new(Tee { file })));
+    }
+    builder.try_init()
+}
+
+/// Writes to stderr and to the per-session log file at once.
+///
+/// The release build is a GUI subsystem binary with no console, so stderr is
+/// invisible there; the file is what makes a bug report possible.
+struct Tee {
+    file: std::fs::File,
+}
+
+impl Write for Tee {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        let _ = std::io::stderr().write_all(buffer);
+        self.file.write_all(buffer)?;
+        Ok(buffer.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        let _ = std::io::stderr().flush();
+        self.file.flush()
+    }
+}
+
+/// Opens the log file, truncating the previous session.
+fn open_log_file() -> Option<std::fs::File> {
+    let path = log_file_path()?;
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(path)
+        .ok()
+}
+
+/// Path of the log file next to the crash report.
+pub fn log_file_path() -> Option<PathBuf> {
+    state_directory().map(|directory| directory.join("rossresscut.log"))
 }
 
 /// Records unhandled panics in `crash.log` under the user state directory.

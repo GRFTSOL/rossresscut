@@ -10,12 +10,8 @@ GitHub releases page.
 - Keyframe stepping, bound to `Alt+←` / `Alt+→`, with buttons outside the
   second-step buttons.
 - `Alt+E` opens the export panel; pressing it again runs the export.
-- Accent colour (`accent_color` in `[general]`), applied to selected tabs,
-  progress bars, combo selections and focused fields. Segment colours keep
-  their own palette.
-- The settings window resizes to the current page on tab switch, capped at the
-  width of the two-column shortcut list.
-- Waveform analysis progress is drawn on the timeline.
+- The analysed span of the timeline is tinted while the waveform is being
+  extracted.
 - About window: centred title with aligned version and licence rows.
 - This changelog.
 

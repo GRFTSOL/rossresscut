@@ -194,8 +194,6 @@
   "subtitle_keep_partial": "Keep subtitles cut by a segment boundary",
   "subtitle_keep_partial_hint": "Off: a cue crossing a cut is dropped. On: it is clipped to the segment.",
   "subtitle_stream": "Subtitle",
-  "accent_color": "Accent colour",
-  "accent_color_hint": "#RRGGBB; leave empty to follow the theme. It affects selected tabs, progress bars, combo selections and focused fields, not segment colours.",
   "theme": "Theme",
   "theme_dark": "Dark",
   "theme_light": "Light",

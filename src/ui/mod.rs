@@ -127,9 +127,6 @@ pub struct RossresscutApp {
     recording_pending: Option<(ShortcutAction, egui::Key, egui::Modifiers)>,
     settings_open: bool,
     settings_tab: SettingsTab,
-    /// Set when the user switches tab; the next frame sizes the settings
-    /// viewport to the new page.
-    settings_resize_pending: bool,
     playback_info_open: bool,
     info_tab: InfoTab,
     about_open: bool,
@@ -471,6 +468,60 @@ mod tests {
     };
     use super::*;
     use crate::domain::time::Duration as MediaDuration;
+
+    #[test]
+    fn a_dropped_file_opens_after_the_media_is_closed() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("sample.mp4");
+        let mut app = RossresscutApp::default();
+
+        drop_and_wait(&mut app, &path);
+        app.application.close_media();
+        drop_and_wait(&mut app, &path);
+    }
+
+    /// A dropped file that only exposes its path.
+    #[derive(Debug)]
+    struct TestDroppedFile(std::path::PathBuf);
+
+    impl egui::DroppedFile for TestDroppedFile {
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+
+        fn bytes(&self) -> Result<Vec<u8>, String> {
+            Ok(Vec::new())
+        }
+    }
+
+    fn drop_and_wait(app: &mut RossresscutApp, path: &std::path::Path) {
+        let context = egui::Context::default();
+        context.begin_pass(egui::RawInput {
+            dropped_files: vec![std::sync::Arc::new(TestDroppedFile(path.to_path_buf()))],
+            ..Default::default()
+        });
+        app.handle_dropped_files(&context);
+        let mut output = context.end_pass();
+        output.textures_delta.clear();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while std::time::Instant::now() < deadline {
+            app.application.update();
+            if matches!(
+                app.application.state(),
+                crate::application::OpenState::Ready
+            ) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!(
+            "the dropped file did not open: {:?}",
+            app.application.state()
+        );
+    }
 
     #[test]
     fn tracks_unsaved_project_edits() {

@@ -265,8 +265,6 @@ pub struct Strings {
     pub subtitle_keep_partial_hint: String,
     pub subtitle_stream: String,
     pub theme: String,
-    pub accent_color: String,
-    pub accent_color_hint: String,
     pub theme_dark: String,
     pub theme_light: String,
     pub total_duration: String,

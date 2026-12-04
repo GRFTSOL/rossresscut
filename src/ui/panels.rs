@@ -50,10 +50,6 @@ impl RossresscutApp {
         let title = self
             .media_title()
             .unwrap_or_else(|| strings.no_media.clone());
-        let waveform = self
-            .application
-            .waveform_progress()
-            .map(|progress| (progress.determinate(), progress.fraction()));
         let has_enabled_segment = self
             .application
             .timeline()
@@ -86,18 +82,6 @@ impl RossresscutApp {
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
                             ui.add(egui::Label::new(title).truncate());
-                            if let Some((determinate, fraction)) = waveform {
-                                let bar = if determinate {
-                                    egui::ProgressBar::new(fraction)
-                                        .desired_width(90.0)
-                                        .show_percentage()
-                                } else {
-                                    egui::ProgressBar::new(0.0)
-                                        .desired_width(90.0)
-                                        .animate(true)
-                                };
-                                ui.add(bar);
-                            }
                         },
                     );
                     columns[2].with_layout(
