@@ -3,7 +3,7 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
-## Unreleased
+## 0.4.3
 
 ### Added
 
@@ -13,6 +13,10 @@ GitHub releases page.
 - The analysed span of the timeline is tinted while the waveform is being
   extracted.
 - About window: centred title with aligned version and licence rows.
+- A per-session log at `%LOCALAPPDATA%\rossresscut\rossresscut.log` (or the XDG
+  state directory), next to `crash.log`.
+- `rossresscut-<version>-windows-x64-lite.zip`, a Windows package without the
+  bundled libmpv / FFmpeg binaries.
 - This changelog.
 
 ### Changed
@@ -21,23 +25,19 @@ GitHub releases page.
   to keyframe stepping.
 - Keyframe buttons use fast-forward / rewind icons; second-step buttons use
   step-forward / backward icons.
+- Documentation translated to English; Chinese originals kept as `*_ZH.md`.
+- README rewritten with a screenshot; machine-specific setup moved to
+  `docs/local-environment.md`.
+- The Windows portable package is now built by GitHub Actions on `v*` tags,
+  together with the lite package.
 
 ### Fixed
 
 - Source chapters no longer mix into the chapters generated for a multi-segment
   export.
-- Selecting a segment in the list no longer moves the playhead.
-- Wheel seeking keeps working after an `Alt` shortcut on Windows.
-
-## 0.4.3
-
-- Fixed wheel seeking after `Alt` shortcuts on Windows (timeline, preview and
-  volume popup).
 - Selecting a segment in the right-hand list no longer moves the playhead.
-- Documentation translated to English; Chinese originals kept as `*_ZH.md`.
-- README rewritten with a screenshot; machine-specific setup moved to
-  `docs/local-environment.md`.
-- The Windows portable package is now built by GitHub Actions on `v*` tags.
+- Wheel seeking keeps working after an `Alt` shortcut on Windows (timeline,
+  preview and volume popup).
 
 ## 0.4.2
 

@@ -2,7 +2,7 @@
 
 按版本记录主要变更。带产物校验和的发布说明见 GitHub Releases 页面。
 
-## 未发布
+## 0.4.3
 
 ### 新增
 
@@ -10,26 +10,24 @@
 - `Alt+E` 打开导出面板；再次按下直接执行导出。
 - 波形分析进行时，时间轴中已分析的部分按比例着色。
 - 关于窗口改为居中标题与对齐的版本 / 许可证两行。
+- 每次运行的日志写入 `%LOCALAPPDATA%\rossresscut\rossresscut.log`（其他平台为 XDG
+  state 目录），与 `crash.log` 位于同一目录。
+- 新增 `rossresscut-<version>-windows-x64-lite.zip`，不包含 libmpv 与 FFmpeg 二进制。
 - 新增本变更记录。
 
 ### 变更
 
 - 上一秒 / 下一秒改为 `Shift+←` / `Shift+→`；`Alt+←` / `Alt+→` 分配给关键帧跳转。
 - 关键帧按钮使用快进 / 快退图标；上一秒 / 下一秒使用上一首 / 下一首图标。
+- 文档提供英文主版本，中文原文保留为 `*_ZH.md`。
+- README 重写并加入截图；本机环境单独记录到 `docs/local-environment.md`。
+- Windows 便携包与精简包改为由 GitHub Actions 在 `v*` tag 上构建。
 
 ### 修复
 
 - 多段导出的章节不再混入源文件自带的章节。
 - 在右侧片段列表中选中片段不再移动播放头。
-- Windows 上按下 `Alt` 快捷键后滚轮 seek 失效。
-
-## 0.4.3
-
-- 修复 Windows 上 `Alt` 快捷键后滚轮 seek 失效（时间轴、预览区与音量弹窗）。
-- 右侧片段列表选择片段不再移动播放头。
-- 文档提供英文主版本，中文原文保留为 `*_ZH.md`。
-- README 重写并加入截图；本机环境单独记录到 `docs/local-environment.md`。
-- Windows 便携包改为由 GitHub Actions 在 `v*` tag 上构建。
+- Windows 上按下 `Alt` 快捷键后滚轮 seek 失效（时间轴、预览区与音量弹窗）。
 
 ## 0.4.2
 
