@@ -25,10 +25,12 @@ pub(super) enum ShortcutAction {
     GoToStart,
     PreviousSegment,
     SegmentStart,
+    PreviousKeyframe,
     PreviousSecond,
     PreviousFrame,
     NextFrame,
     NextSecond,
+    NextKeyframe,
     SegmentEnd,
     NextSegment,
     GoToEnd,
@@ -55,7 +57,7 @@ pub(super) enum ShortcutAction {
 }
 
 impl ShortcutAction {
-    pub(super) const ALL: [Self; 43] = [
+    pub(super) const ALL: [Self; 45] = [
         Self::PlayPause,
         Self::AddCut,
         Self::RemoveCut,
@@ -72,10 +74,12 @@ impl ShortcutAction {
         Self::GoToStart,
         Self::PreviousSegment,
         Self::SegmentStart,
+        Self::PreviousKeyframe,
         Self::PreviousSecond,
         Self::PreviousFrame,
         Self::NextFrame,
         Self::NextSecond,
+        Self::NextKeyframe,
         Self::SegmentEnd,
         Self::NextSegment,
         Self::GoToEnd,
@@ -119,10 +123,12 @@ impl ShortcutAction {
             Self::GoToStart => "go_to_start",
             Self::PreviousSegment => "previous_segment",
             Self::SegmentStart => "segment_start",
+            Self::PreviousKeyframe => "previous_keyframe",
             Self::PreviousSecond => "previous_second",
             Self::PreviousFrame => "previous_frame",
             Self::NextFrame => "next_frame",
             Self::NextSecond => "next_second",
+            Self::NextKeyframe => "next_keyframe",
             Self::SegmentEnd => "segment_end",
             Self::NextSegment => "next_segment",
             Self::GoToEnd => "go_to_end",
@@ -167,10 +173,12 @@ impl ShortcutAction {
             Self::GoToStart => strings.go_to_start.clone(),
             Self::PreviousSegment => strings.select_previous_segment.clone(),
             Self::SegmentStart => strings.go_to_segment_start.clone(),
+            Self::PreviousKeyframe => strings.previous_keyframe.clone(),
             Self::PreviousSecond => strings.previous_second.clone(),
             Self::PreviousFrame => strings.previous_frame.clone(),
             Self::NextFrame => strings.next_frame.clone(),
             Self::NextSecond => strings.next_second.clone(),
+            Self::NextKeyframe => strings.next_keyframe.clone(),
             Self::SegmentEnd => strings.go_to_segment_end.clone(),
             Self::NextSegment => strings.select_next_segment.clone(),
             Self::GoToEnd => strings.go_to_end.clone(),
@@ -209,8 +217,10 @@ impl ShortcutAction {
             Self::OpenSettings => "Ctrl+,",
             Self::PreviousSegment => "ArrowUp",
             Self::NextSegment => "ArrowDown",
-            Self::PreviousSecond => "Alt+Left",
-            Self::NextSecond => "Alt+Right",
+            Self::PreviousKeyframe => "Alt+Left",
+            Self::NextKeyframe => "Alt+Right",
+            Self::PreviousSecond => "Shift+Left",
+            Self::NextSecond => "Shift+Right",
             Self::PreviousFrame => ",",
             Self::NextFrame => ".",
             Self::AutoCutSilence => "Alt+S",
@@ -382,6 +392,10 @@ pub(super) const SETTINGS_ROWS: &[[Option<ShortcutAction>; 2]] = &[
         Some(ShortcutAction::NextSecond),
     ],
     [
+        Some(ShortcutAction::PreviousKeyframe),
+        Some(ShortcutAction::NextKeyframe),
+    ],
+    [
         Some(ShortcutAction::PreviousFrame),
         Some(ShortcutAction::NextFrame),
     ],
@@ -480,6 +494,13 @@ mod tests {
         );
         assert_eq!(ShortcutAction::PreviousFrame.default_binding(), ",");
         assert_eq!(ShortcutAction::NextFrame.default_binding(), ".");
-        assert_eq!(ShortcutAction::PreviousSecond.default_binding(), "Alt+Left");
+        assert_eq!(
+            ShortcutAction::PreviousSecond.default_binding(),
+            "Shift+Left"
+        );
+        assert_eq!(
+            ShortcutAction::PreviousKeyframe.default_binding(),
+            "Alt+Left"
+        );
     }
 }

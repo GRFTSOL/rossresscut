@@ -184,6 +184,7 @@ pub struct Strings {
     pub move_down: String,
     pub move_up: String,
     pub next_frame: String,
+    pub next_keyframe: String,
     pub next_second: String,
     pub no_ffmpeg_command: String,
     pub no_media: String,
@@ -200,6 +201,7 @@ pub struct Strings {
     pub playback: String,
 
     pub previous_frame: String,
+    pub previous_keyframe: String,
     pub previous_second: String,
     pub preview: String,
     pub preview_backend: String,

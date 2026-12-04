@@ -12,14 +12,18 @@ pub(super) const PREVIOUS_SEGMENT: &str = "\u{f062}";
 pub(super) const SEGMENT_START: &str = "\u{f104}";
 /// Set the selected segment start from the playhead (start flag).
 pub(super) const SET_START: &str = "\u{f024}";
+/// Jump to the previous keyframe.
+pub(super) const PREVIOUS_KEYFRAME: &str = "\u{f049}";
 /// Jump to the previous second.
-pub(super) const PREVIOUS_SECOND: &str = "\u{f049}";
+pub(super) const PREVIOUS_SECOND: &str = "\u{f048}";
 /// Start playback.
 pub(super) const PLAY: &str = "\u{f04b}";
 /// Pause playback.
 pub(super) const PAUSE: &str = "\u{f04c}";
 /// Jump to the next second.
-pub(super) const NEXT_SECOND: &str = "\u{f050}";
+pub(super) const NEXT_SECOND: &str = "\u{f051}";
+/// Jump to the next keyframe.
+pub(super) const NEXT_KEYFRAME: &str = "\u{f050}";
 /// Set the selected segment end from the playhead (finish flag).
 pub(super) const SET_END: &str = "\u{f11e}";
 /// Jump to the selected segment end.

@@ -114,6 +114,7 @@
   "move_down": "Move segment down",
   "move_up": "Move segment up",
   "next_frame": "Next frame",
+  "next_keyframe": "Next keyframe",
   "next_second": "Next second",
   "no_ffmpeg_command": "No FFmpeg command has run yet.",
   "no_media": "No media",
@@ -130,6 +131,7 @@
   "playback": "Playback",
 
   "previous_frame": "Previous frame",
+  "previous_keyframe": "Previous keyframe",
   "previous_second": "Previous second",
   "preview": "Preview",
   "preview_backend": "Preview backend",

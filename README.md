@@ -59,7 +59,7 @@ in-process, mark segments on the timeline, and export them without re-encoding.
 - Settings live in their own window, split into *General / Preview / Export / Shortcuts* tabs:
   theme, UI language (English / 简体中文), font family and zoom, preview backend, seek step, and
   export defaults.
-- **43 keyboard actions, all rebindable**. Start recording by clicking a binding and press
+- **45 keyboard actions, all rebindable**. Start recording by clicking a binding and press
   `Backspace` to clear it.
 
 ### Desktop integration
@@ -78,9 +78,10 @@ in-process, mark segments on the timeline, and export them without re-encoding.
 | Set cut start | `Alt+I` | Cut / copy / paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` |
 | Set cut end / finish | `Alt+O` | Select all | `Ctrl+A` |
 | Split segment | `Alt+B` | Previous / next segment | `↑` / `↓` |
-| Delete segment | `Delete` | Previous / next second | `Alt+←` / `Alt+→` |
-| Clear markers | `Escape` | Previous / next frame | `,` / `.` |
-| Close media | `Ctrl+W` | Open settings | `Ctrl+,` |
+| Delete segment | `Delete` | Previous / next second | `Shift+←` / `Shift+→` |
+| Clear markers | `Escape` | Previous / next keyframe | `Alt+←` / `Alt+→` |
+| Close media | `Ctrl+W` | Previous / next frame | `,` / `.` |
+| Open settings | `Ctrl+,` | | |
 | Auto cut silence | `Alt+S` | | |
 
 Everything in the menus can be bound too; unassigned actions simply have no default.

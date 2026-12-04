@@ -114,6 +114,7 @@
   "move_down": "下移片段",
   "move_up": "上移片段",
   "next_frame": "下一帧",
+  "next_keyframe": "下一关键帧",
   "next_second": "下一秒",
   "no_ffmpeg_command": "尚未执行过 FFmpeg 命令。",
   "no_media": "无媒体",
@@ -130,6 +131,7 @@
   "playback": "播放",
 
   "previous_frame": "上一帧",
+  "previous_keyframe": "上一关键帧",
   "previous_second": "上一秒",
   "preview": "预览",
   "preview_backend": "预览后端",

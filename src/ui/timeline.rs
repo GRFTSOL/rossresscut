@@ -140,6 +140,18 @@ impl RossresscutApp {
 
                 if symbol_button(
                     ui,
+                    icons::PREVIOUS_KEYFRAME,
+                    has_media,
+                    &self.shortcut_tooltip(
+                        strings.previous_keyframe.as_str(),
+                        ShortcutAction::PreviousKeyframe,
+                    ),
+                ) {
+                    self.application.step_keyframe(false);
+                }
+
+                if symbol_button(
+                    ui,
                     icons::PREVIOUS_SECOND,
                     has_media,
                     &self.shortcut_tooltip(
@@ -176,6 +188,18 @@ impl RossresscutApp {
                         .shortcut_tooltip(strings.next_second.as_str(), ShortcutAction::NextSecond),
                 ) {
                     self.application.step_second(true);
+                }
+
+                if symbol_button(
+                    ui,
+                    icons::NEXT_KEYFRAME,
+                    has_media,
+                    &self.shortcut_tooltip(
+                        strings.next_keyframe.as_str(),
+                        ShortcutAction::NextKeyframe,
+                    ),
+                ) {
+                    self.application.step_keyframe(true);
                 }
 
                 let end_response = ui

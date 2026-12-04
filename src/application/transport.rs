@@ -66,6 +66,41 @@ impl Application {
         self.skip(if forward { 1_000_000 } else { -1_000_000 });
     }
 
+    /// Pauses playback and moves to the previous or next keyframe.
+    ///
+    /// The keyframe index is built in the background. Until it is available,
+    /// this falls back to a one-second step so navigation still responds.
+    /// Nothing happens when there is no keyframe in the requested direction.
+    pub fn step_keyframe(&mut self, forward: bool) {
+        let base = self.playback.position;
+        let Some(duration) = self.media.as_ref().map(|media| media.duration) else {
+            return;
+        };
+        let Some(index) = self.keyframes.as_ref() else {
+            self.skip(if forward { 1_000_000 } else { -1_000_000 });
+            return;
+        };
+
+        let target = if forward {
+            index.next(base)
+        } else {
+            index.previous(base)
+        };
+        let Some(target) = target else {
+            return;
+        };
+
+        if self.playback.playing {
+            self.pause();
+        }
+        self.playback.position = base;
+        let target = clamp_position(target, duration);
+        let Some(media) = self.media.as_ref() else {
+            return;
+        };
+        self.playback.seek(target, media);
+    }
+
     /// Seeks to the start of the media.
     pub fn seek_to_start(&mut self) {
         self.seek(Timestamp::ZERO);
