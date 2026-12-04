@@ -36,11 +36,21 @@ impl RossresscutApp {
             }
         };
         context.set_theme(preference);
+        let accent = parse_accent_color(&self.settings.accent_color);
         // Keep menus, dialogs and the main window at the same control size.
         // The default interact height is too small once the window is scaled up.
         context.all_styles_mut(|style| {
             style.spacing.button_padding = egui::vec2(10.0, 6.0);
             style.spacing.interact_size.y = 28.0;
+            if let Some(accent) = accent {
+                // Selected tabs, progress bars, combo selections and focused
+                // text fields all read `selection` / `active`; segment colours
+                // use their own palette and stay untouched.
+                style.visuals.selection.bg_fill = accent;
+                style.visuals.selection.stroke = egui::Stroke::new(1.0, accent);
+                style.visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, accent);
+                style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, accent);
+            }
         });
         // `set_zoom_factor` scales text and widgets relative to the system DPI.
         context.set_zoom_factor(self.settings.font_zoom.clamp(MIN_FONT_ZOOM, MAX_FONT_ZOOM));
@@ -236,6 +246,8 @@ const MAX_PREVIEW_SEEK_MICROS: i64 = 600_000_000;
 pub(super) struct UiSettings {
     pub(super) follow_system_theme: bool,
     pub(super) theme: ThemeChoice,
+    /// Accent colour as `#RRGGBB`; empty follows the theme.
+    pub(super) accent_color: String,
     pub(super) language: Language,
     pub(super) font_zoom: f32,
     pub(super) font_path: String,
@@ -271,6 +283,7 @@ pub(super) struct SettingsFile {
 pub(super) struct GeneralSettings {
     follow_system_theme: bool,
     theme: ThemeChoice,
+    accent_color: String,
     language: Language,
     font_zoom: f32,
     font_path: String,
@@ -289,6 +302,7 @@ impl Default for GeneralSettings {
         Self {
             follow_system_theme: defaults.follow_system_theme,
             theme: defaults.theme,
+            accent_color: defaults.accent_color,
             language: defaults.language,
             font_zoom: defaults.font_zoom,
             font_path: defaults.font_path,
@@ -357,6 +371,7 @@ impl From<SettingsFile> for UiSettings {
         Self {
             follow_system_theme: general.follow_system_theme,
             theme: general.theme,
+            accent_color: general.accent_color,
             language: general.language,
             font_zoom: general.font_zoom,
             font_path: general.font_path,
@@ -387,6 +402,7 @@ impl From<&UiSettings> for SettingsFile {
             general: GeneralSettings {
                 follow_system_theme: settings.follow_system_theme,
                 theme: settings.theme,
+                accent_color: settings.accent_color.clone(),
                 language: settings.language,
                 font_zoom: settings.font_zoom,
                 font_path: settings.font_path.clone(),
@@ -420,6 +436,7 @@ impl From<&UiSettings> for SettingsFile {
 struct LegacySettings {
     follow_system_theme: bool,
     theme: ThemeChoice,
+    accent_color: String,
     language: Language,
     export_chapters: bool,
     export_to_source_dir: bool,
@@ -435,6 +452,7 @@ impl Default for LegacySettings {
         Self {
             follow_system_theme: true,
             theme: ThemeChoice::Dark,
+            accent_color: String::new(),
             language: Language::English,
             export_chapters: true,
             export_to_source_dir: true,
@@ -455,6 +473,7 @@ impl From<LegacySettings> for UiSettings {
         Self {
             follow_system_theme: legacy.follow_system_theme,
             theme: legacy.theme,
+            accent_color: String::new(),
             language: legacy.language,
             font_zoom: legacy.font_zoom,
             font_path: legacy.font_path,
@@ -563,6 +582,7 @@ impl Default for UiSettings {
         Self {
             follow_system_theme: true,
             theme: ThemeChoice::Dark,
+            accent_color: String::new(),
             language: Language::English,
             font_zoom: 1.0,
             font_path: String::new(),
@@ -583,6 +603,24 @@ impl Default for UiSettings {
             smart_cut_bit_rate_kbps: 0,
         }
     }
+}
+
+/// Parses an accent colour written as `#RRGGBB` or `RRGGBB`.
+///
+/// An empty or malformed value returns `None`, which leaves the theme's own
+/// selection colour in place.
+pub(super) fn parse_accent_color(text: &str) -> Option<egui::Color32> {
+    let trimmed = text.trim();
+    let hex = trimmed.strip_prefix('#').unwrap_or(trimmed);
+    if hex.len() != 6 || !hex.chars().all(|character| character.is_ascii_hexdigit()) {
+        return None;
+    }
+    let value = u32::from_str_radix(hex, 16).ok()?;
+    Some(egui::Color32::from_rgb(
+        ((value >> 16) & 0xff) as u8,
+        ((value >> 8) & 0xff) as u8,
+        (value & 0xff) as u8,
+    ))
 }
 
 pub(super) fn theme_label(strings: &Strings, theme: ThemeChoice) -> String {

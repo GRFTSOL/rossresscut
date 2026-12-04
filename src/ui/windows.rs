@@ -15,7 +15,7 @@ use crate::media::process::CommandPurpose;
 
 use super::dialogs::DirectoryTarget;
 use super::i18n::{Language, fill};
-use super::settings::{detect_system_theme, save_settings, theme_label};
+use super::settings::{detect_system_theme, parse_accent_color, save_settings, theme_label};
 use super::shortcuts::SETTINGS_ROWS;
 use super::{
     FONT_ZOOM_STEP, MAX_FONT_ZOOM, MIN_FONT_ZOOM, RossresscutApp, ShortcutAction, Strings,
@@ -251,6 +251,50 @@ impl RossresscutApp {
         }
     }
 
+    /// Starts an export with the current panel settings.
+    ///
+    /// Shared by the panel button and the `Alt+E` shortcut so both paths use
+    /// the same validation and error reporting. Returns whether a job started.
+    pub(super) fn execute_export(&mut self) -> bool {
+        if self.application.export_status().is_running() {
+            return false;
+        }
+        let has_enabled_segment = self
+            .application
+            .timeline()
+            .segments()
+            .iter()
+            .any(|segment| segment.enabled());
+        let Some(output) = self.export_output_path() else {
+            return false;
+        };
+        if !has_enabled_segment {
+            return false;
+        }
+
+        let strings = self.strings();
+        match self.application.start_export(
+            output,
+            ExportOptions {
+                chapters: self.settings.export_chapters,
+                title: Some(self.settings.export_title.clone()),
+                subtitle_keep_partial: self.settings.subtitle_keep_partial,
+                streams: self.current_stream_selection(),
+                smart_cut: self.settings.smart_cut,
+                smart_cut_bit_rate_kbps: self.settings.smart_cut_bit_rate_kbps,
+            },
+        ) {
+            Ok(()) => {
+                self.export_error = None;
+                true
+            }
+            Err(error) => {
+                self.export_error = Some(export_command_message(strings, &error));
+                false
+            }
+        }
+    }
+
     pub(super) fn export_panel(&mut self, context: &egui::Context) {
         if !self.export_panel_open {
             return;
@@ -293,26 +337,8 @@ impl RossresscutApp {
                         .add_enabled(can_export, egui::Button::new(strings.export.as_str()))
                         .clicked()
                         || (confirm && can_export);
-                    if export_clicked && let Some(output) = output.clone() {
-                        match self.application.start_export(
-                            output,
-                            ExportOptions {
-                                chapters: self.settings.export_chapters,
-                                title: Some(self.settings.export_title.clone()),
-                                subtitle_keep_partial: self.settings.subtitle_keep_partial,
-                                streams: self.current_stream_selection(),
-                                smart_cut: self.settings.smart_cut,
-                                smart_cut_bit_rate_kbps: self.settings.smart_cut_bit_rate_kbps,
-                            },
-                        ) {
-                            Ok(()) => {
-                                self.export_error = None;
-                                close_requested = true;
-                            }
-                            Err(error) => {
-                                self.export_error = Some(export_command_message(strings, &error));
-                            }
-                        }
+                    if export_clicked && self.execute_export() {
+                        close_requested = true;
                     }
                     if ui.button(strings.cancel.as_str()).clicked() {
                         close_requested = true;
@@ -446,12 +472,17 @@ impl RossresscutApp {
         ui.separator();
         ui.horizontal(|ui| {
             for tab in SettingsTab::ALL {
-                ui.selectable_value(&mut self.settings_tab, tab, tab.label(strings));
+                if ui
+                    .selectable_value(&mut self.settings_tab, tab, tab.label(strings))
+                    .changed()
+                {
+                    self.settings_resize_pending = true;
+                }
             }
         });
         ui.separator();
 
-        egui::ScrollArea::vertical()
+        let page = egui::ScrollArea::vertical()
             .id_salt("settings_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| match self.settings_tab {
@@ -460,6 +491,16 @@ impl RossresscutApp {
                 SettingsTab::Export => self.export_settings_ui(ui, strings),
                 SettingsTab::Shortcuts => self.shortcut_settings_ui(ui, strings),
             });
+
+        if self.settings_resize_pending {
+            self.settings_resize_pending = false;
+            // Size the window to the page, clamped so the shortcut list can
+            // show both columns without stretching wider than that.
+            let width = (page.content_size.x + 48.0).clamp(560.0, 760.0);
+            let height = (page.content_size.y + 96.0).clamp(400.0, 720.0);
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(width, height)));
+        }
     }
 
     fn general_settings_ui(&mut self, ui: &mut egui::Ui, strings: &Strings) {
@@ -504,6 +545,21 @@ impl RossresscutApp {
                         );
                     }
                 });
+        });
+
+        ui.horizontal(|ui| {
+            ui.label(strings.accent_color.as_str());
+            ui.add(
+                egui::TextEdit::singleline(&mut self.settings.accent_color)
+                    .desired_width(110.0)
+                    .hint_text("#4f8cff"),
+            )
+            .on_hover_text(strings.accent_color_hint.as_str());
+            if let Some(color) = parse_accent_color(&self.settings.accent_color) {
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 4.0, color);
+            }
         });
 
         ui.separator();
@@ -1042,15 +1098,30 @@ impl RossresscutApp {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
+            .default_width(360.0)
             .show(context, |ui| {
-                ui.heading("rossresscut");
-                ui.label(strings.about_description.as_str());
-                ui.label(fill(&strings.about_version, &[env!("CARGO_PKG_VERSION")]));
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label(strings.about_license.as_str());
-                    ui.monospace("GPL-3.0-or-later");
+                ui.add_space(4.0);
+                ui.vertical_centered(|ui| {
+                    ui.heading("rossresscut");
+                    ui.add_space(2.0);
+                    ui.label(egui::RichText::new(strings.about_description.as_str()).weak());
                 });
+                ui.add_space(8.0);
+                ui.separator();
+                ui.add_space(4.0);
+                egui::Grid::new("about_details")
+                    .num_columns(2)
+                    .spacing([20.0, 6.0])
+                    .show(ui, |ui| {
+                        ui.label(strings.about_version_label.as_str());
+                        ui.monospace(env!("CARGO_PKG_VERSION"));
+                        ui.end_row();
+                        ui.label(strings.about_license.as_str());
+                        ui.monospace("GPL-3.0-or-later");
+                        ui.end_row();
+                    });
+                ui.add_space(4.0);
+                ui.separator();
                 egui::CollapsingHeader::new(strings.about_third_party.as_str())
                     .id_salt("about_third_party")
                     .default_open(false)

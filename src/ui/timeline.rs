@@ -516,6 +516,23 @@ impl RossresscutApp {
             egui::Stroke::new(2.0, visuals.strong_text_color()),
         );
 
+        // While the waveform is being extracted the timeline itself shows how
+        // far it has got, so the analysis progress is visible without leaving
+        // the timeline.
+        if let Some(progress) = self.application.waveform_progress()
+            && progress.fraction() < 1.0
+        {
+            let bar_height = 3.0;
+            let bar = egui::Rect::from_min_max(
+                egui::pos2(rect.left(), rect.bottom() - bar_height),
+                egui::pos2(
+                    rect.left() + rect.width() * progress.fraction().clamp(0.0, 1.0),
+                    rect.bottom(),
+                ),
+            );
+            painter.rect_filled(bar, 0.0, visuals.selection.bg_fill);
+        }
+
         if response.drag_started() {
             self.scrub_was_playing = self.application.is_playing();
             if self.scrub_was_playing {

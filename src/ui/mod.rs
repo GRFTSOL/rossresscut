@@ -127,6 +127,9 @@ pub struct RossresscutApp {
     recording_pending: Option<(ShortcutAction, egui::Key, egui::Modifiers)>,
     settings_open: bool,
     settings_tab: SettingsTab,
+    /// Set when the user switches tab; the next frame sizes the settings
+    /// viewport to the new page.
+    settings_resize_pending: bool,
     playback_info_open: bool,
     info_tab: InfoTab,
     about_open: bool,

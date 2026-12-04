@@ -18,6 +18,7 @@ pub(super) enum ShortcutAction {
     CloseMedia,
     OpenSettings,
     OpenMedia,
+    Export,
     ExportProject,
     ImportProject,
     RebindSource,
@@ -57,7 +58,7 @@ pub(super) enum ShortcutAction {
 }
 
 impl ShortcutAction {
-    pub(super) const ALL: [Self; 45] = [
+    pub(super) const ALL: [Self; 46] = [
         Self::PlayPause,
         Self::AddCut,
         Self::RemoveCut,
@@ -67,6 +68,7 @@ impl ShortcutAction {
         Self::CloseMedia,
         Self::OpenSettings,
         Self::OpenMedia,
+        Self::Export,
         Self::ExportProject,
         Self::ImportProject,
         Self::RebindSource,
@@ -116,6 +118,7 @@ impl ShortcutAction {
             Self::CloseMedia => "close_media",
             Self::OpenSettings => "open_settings",
             Self::OpenMedia => "open_media",
+            Self::Export => "export",
             Self::ExportProject => "export_project",
             Self::ImportProject => "import_project",
             Self::RebindSource => "rebind_source",
@@ -166,6 +169,7 @@ impl ShortcutAction {
             Self::CloseMedia => strings.close_media.clone(),
             Self::OpenSettings => strings.settings.clone(),
             Self::OpenMedia => strings.open.clone(),
+            Self::Export => strings.export.clone(),
             Self::ExportProject => strings.export_project.clone(),
             Self::ImportProject => strings.import_project.clone(),
             Self::RebindSource => strings.rebind_source.clone(),
@@ -215,6 +219,7 @@ impl ShortcutAction {
             Self::ClearMarkers => "Escape",
             Self::CloseMedia => "Ctrl+W",
             Self::OpenSettings => "Ctrl+,",
+            Self::Export => "Alt+E",
             Self::PreviousSegment => "ArrowUp",
             Self::NextSegment => "ArrowDown",
             Self::PreviousKeyframe => "Alt+Left",
@@ -440,9 +445,10 @@ pub(super) const SETTINGS_ROWS: &[[Option<ShortcutAction>; 2]] = &[
         Some(ShortcutAction::CloseMedia),
     ],
     [
+        Some(ShortcutAction::Export),
         Some(ShortcutAction::ExportProject),
-        Some(ShortcutAction::ImportProject),
     ],
+    [Some(ShortcutAction::ImportProject), None],
     [
         Some(ShortcutAction::RebindSource),
         Some(ShortcutAction::Quit),

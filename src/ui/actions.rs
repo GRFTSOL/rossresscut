@@ -202,6 +202,15 @@ impl RossresscutApp {
                     self.start_file_dialog(FileDialogPurpose::OpenMedia);
                 }
             }
+            ShortcutAction::Export => {
+                if self.export_panel_open {
+                    if self.execute_export() {
+                        self.export_panel_open = false;
+                    }
+                } else {
+                    self.export_panel_open = true;
+                }
+            }
             ShortcutAction::ExportProject => {
                 if self.application.timeline().source().is_some() {
                     self.start_project_dialog(ProjectDialogMode::Save);
