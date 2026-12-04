@@ -206,6 +206,38 @@ fn probes_video_keyframes() {
 }
 
 #[test]
+fn reopening_after_close_reaches_ready_again() {
+    let mut application = Application::new();
+    application.open_media(fixture("sample.mp4"));
+    wait_until_ready(&mut application);
+
+    application.close_media();
+    assert!(matches!(application.state(), OpenState::Empty));
+
+    application.open_media(fixture("sample-keyframes.mp4"));
+    wait_until_ready(&mut application);
+    assert!(
+        application
+            .media()
+            .is_some_and(|media| media.path.ends_with("sample-keyframes.mp4")),
+        "the second open did not replace the media state: {:?}",
+        application.state()
+    );
+}
+
+fn wait_until_ready(application: &mut Application) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < deadline {
+        application.update();
+        if matches!(application.state(), OpenState::Ready) {
+            return;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("probe did not finish: {:?}", application.state());
+}
+
+#[test]
 fn application_probes_off_the_calling_thread() {
     let mut application = Application::new();
     application.open_media(fixture("sample.mp4"));

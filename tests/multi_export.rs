@@ -125,6 +125,57 @@ fn generate_vfr_fixture(path: &Path) {
     );
 }
 
+fn generate_fixture_with_source_chapters(path: &Path) {
+    let metadata = path.with_extension("chapters.txt");
+    fs::write(
+        &metadata,
+        ";FFMETADATA1\n\
+         [CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=Source A\n\
+         [CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=15000\ntitle=Source B\n",
+    )
+    .expect("write source chapter metadata");
+
+    let status = Command::new("ffmpeg")
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=0xFF0000:s=320x240:d=15:r=30",
+        ])
+        .arg("-i")
+        .arg(&metadata)
+        .args([
+            "-map",
+            "0:v",
+            "-map_chapters",
+            "1",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-g",
+            "30",
+            "-keyint_min",
+            "30",
+            "-sc_threshold",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .arg(path)
+        .status()
+        .expect("run ffmpeg to generate the chapter fixture");
+    assert!(
+        status.success(),
+        "ffmpeg could not generate the chapter fixture"
+    );
+}
+
 fn generate_fixture_with_audio(path: &Path) {
     let status = Command::new("ffmpeg")
         .args([
@@ -270,6 +321,31 @@ fn chapters(path: &Path) -> Vec<(f64, f64)> {
         .unwrap_or_default()
 }
 
+fn chapter_titles(path: &Path) -> Vec<String> {
+    let output = Command::new("ffprobe")
+        .args(["-v", "error", "-show_chapters", "-of", "json"])
+        .arg(path)
+        .output()
+        .expect("run ffprobe for chapter titles");
+    assert!(output.status.success(), "ffprobe failed on chapters");
+    let value: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("parse chapter json");
+    value["chapters"]
+        .as_array()
+        .map(|chapters| {
+            chapters
+                .iter()
+                .map(|chapter| {
+                    chapter["tags"]["title"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn frame_at(path: &Path, seconds: &str) -> Vec<u8> {
     let output = Command::new("ffmpeg")
         .args(["-v", "error", "-i"])
@@ -363,6 +439,32 @@ fn chapters_follow_actual_part_lengths() {
     assert!(
         chapters[1].1 > 3.2,
         "chapters must use produced lengths, not requested ones: {chapters:?}"
+    );
+
+    if let Err(error) = fs::remove_dir_all(&directory) {
+        eprintln!("could not remove {}: {error}", directory.display());
+    }
+}
+
+#[test]
+fn source_chapters_do_not_leak_into_the_output() {
+    let directory = fixture_directory();
+    let source = directory.join("source-chapters.mp4");
+    let output = directory.join("output.mp4");
+    generate_fixture_with_source_chapters(&source);
+
+    let request = MultiExportRequest::new(&source, vec![segment(0, 5), segment(10, 15)], &output)
+        .expect("valid request")
+        .with_chapters(true);
+    let mut export = MultiExport::start(request).expect("start multi export");
+    let error = run_export(&mut export);
+    assert!(error.is_none(), "multi export failed: {error:?}");
+    drop(export);
+
+    assert_eq!(
+        chapter_titles(&output),
+        vec!["Segment 1".to_owned(), "Segment 2".to_owned()],
+        "only the chapters generated for the segments may appear"
     );
 
     if let Err(error) = fs::remove_dir_all(&directory) {

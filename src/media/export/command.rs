@@ -382,6 +382,12 @@ pub fn build_args(
     if metadata.is_some() {
         args.push("-map_chapters".into());
         args.push("1".into());
+    } else {
+        // A part of a multi-segment export must not carry the source's own
+        // chapters into the concat output, where they would mix with the
+        // generated ones. Only the final concat writes chapters.
+        args.push("-map_chapters".into());
+        args.push("-1".into());
     }
 
     if let Some(title) = &request.title {
@@ -606,6 +612,19 @@ mod tests {
         assert_eq!(values[position(&values, "-c") + 1], "copy");
         assert!(!values.iter().any(|value| value == "-c:v"));
         assert!(!values.iter().any(|value| value == "libx264"));
+    }
+
+    #[test]
+    fn drops_source_chapters_unless_metadata_is_written() {
+        let values = args(&request(0, 1_000_000));
+        assert_eq!(values[position(&values, "-map_chapters") + 1], "-1");
+
+        let metadata = std::path::Path::new("/tmp/chapters.txt");
+        let values: Vec<String> = build_args(&request(0, 1_000_000), Some(metadata), None)
+            .into_iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(values[position(&values, "-map_chapters") + 1], "1");
     }
 
     #[test]

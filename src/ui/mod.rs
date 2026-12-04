@@ -279,6 +279,7 @@ impl RossresscutApp {
         if dropped.is_empty() {
             return;
         }
+        log::info!("dropped {} file(s): {:?}", dropped.len(), dropped);
 
         if dropped.len() == 1 {
             self.reset_scrub();
