@@ -253,9 +253,9 @@ impl MpvPreview {
 
     /// Seeks to an absolute position.
     pub fn seek(&self, position: Timestamp) -> Result<(), MpvPreviewError> {
-        let seconds = timestamp_seconds(position);
+        let seconds = seek_seconds(position);
         self.engine
-            .seek_absolute(seconds)
+            .command("seek", &[seconds.as_str(), "absolute"])
             .map_err(|error| command_error("seek", error))
     }
 
@@ -268,6 +268,18 @@ impl MpvPreview {
         self.engine
             .set_property("hr-seek", value)
             .map_err(|error| command_error("set hr-seek", error))
+    }
+
+    /// Seeks to the next or previous keyframe relative to the current position.
+    ///
+    /// This lets keyframe navigation work before the ffprobe keyframe index is
+    /// ready. `relative+keyframes` makes mpv snap forwards or backwards to the
+    /// neighbouring keyframe instead of a fixed time step.
+    pub fn seek_keyframe(&self, forward: bool) -> Result<(), MpvPreviewError> {
+        let step = if forward { "0.001" } else { "-0.001" };
+        self.engine
+            .command("seek", &[step, "relative+keyframes"])
+            .map_err(|error| command_error("keyframe seek", error))
     }
 
     /// Changes the exported frame size in physical pixels.
@@ -354,6 +366,16 @@ fn timestamp_seconds(timestamp: Timestamp) -> f64 {
     timestamp.micros() as f64 / 1_000_000.0
 }
 
+/// Formats a timestamp as seconds for mpv's `seek` command.
+///
+/// Microsecond precision matters for keyframe seeking: mpv's fast seek
+/// (`hr-seek=no`) lands on the last keyframe at or before the requested
+/// position. Rounding to milliseconds can put the request just before a
+/// keyframe, so the seek silently falls back to the previous one.
+fn seek_seconds(position: Timestamp) -> String {
+    format!("{:.6}", timestamp_seconds(position))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,6 +403,16 @@ mod tests {
     fn converts_timestamps_to_seconds() {
         assert_eq!(timestamp_seconds(Timestamp::from_micros(1_500_000)), 1.5);
         assert_eq!(timestamp_seconds(Timestamp::from_micros(-250_000)), -0.25);
+    }
+
+    #[test]
+    fn formats_seek_seconds_with_microsecond_precision() {
+        assert_eq!(
+            seek_seconds(Timestamp::from_micros(16_683_333)),
+            "16.683333"
+        );
+        assert_eq!(seek_seconds(Timestamp::from_micros(8_341_667)), "8.341667");
+        assert_eq!(seek_seconds(Timestamp::ZERO), "0.000000");
     }
 
     #[test]

@@ -69,15 +69,28 @@ impl Application {
     /// Pauses playback and moves to the previous or next keyframe.
     ///
     /// The keyframe index is built in the background. Until it is available,
-    /// this falls back to a one-second step so navigation still responds.
-    /// Nothing happens when there is no keyframe in the requested direction.
+    /// mpv snaps to the neighbouring keyframe directly; without mpv this is a
+    /// no-op, so a keyframe button never moves to a position that is not a
+    /// keyframe. Nothing happens when there is no keyframe in the requested
+    /// direction.
     pub fn step_keyframe(&mut self, forward: bool) {
         let base = self.playback.position;
         let Some(duration) = self.media.as_ref().map(|media| media.duration) else {
             return;
         };
         let Some(index) = self.keyframes.as_ref() else {
-            self.skip(if forward { 1_000_000 } else { -1_000_000 });
+            // The ffprobe index is still building. Ask mpv to snap to the
+            // neighbouring keyframe instead of guessing with a one-second
+            // step, so a keyframe button never lands on a non-keyframe.
+            #[cfg(feature = "mpv-preview")]
+            if self.playback.mpv_present() {
+                if self.playback.playing {
+                    self.pause();
+                }
+                self.playback.seek_keyframe_relative(forward);
+                return;
+            }
+            log::debug!("keyframe index is not ready; ignoring the keyframe step");
             return;
         };
 

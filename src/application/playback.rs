@@ -449,6 +449,16 @@ impl Playback {
         #[cfg(feature = "mpv-preview")]
         if let Some(mpv) = &self.mpv {
             self.mpv_frame_ready = false;
+            // Drop load/restart events and the currently published frame from
+            // before this seek, so the gate cannot open on a stale frame.
+            let pending_events = mpv.poll_events();
+            if let Some(message) = pending_events.failed {
+                log::warn!("mpv preview failed before keyframe seek: {message}");
+                self.warning = Some(format!("mpv preview failed: {message}"));
+            }
+            if let Err(error) = mpv.discard_published_frame() {
+                log::warn!("could not discard the pre-seek frame: {error}");
+            }
             self.mpv_seek_gate = Some(MpvSeekGate {
                 target,
                 started: Instant::now(),
@@ -468,6 +478,37 @@ impl Playback {
         }
 
         self.seek(target, media);
+    }
+
+    /// Steps to the neighbouring keyframe through mpv itself.
+    ///
+    /// Used when the ffprobe keyframe index is not ready yet. mpv's
+    /// `relative+keyframes` seek snaps to the next or previous keyframe without
+    /// needing the index, so navigation still works while the index builds.
+    /// There is no known target position, so this skips the seek gate and lets
+    /// mpv publish the keyframe when it decodes it.
+    #[cfg(feature = "mpv-preview")]
+    pub(super) fn seek_keyframe_relative(&mut self, forward: bool) {
+        let Some(mpv) = &self.mpv else {
+            return;
+        };
+        self.pending_frame = None;
+        self.warning = None;
+        self.mpv_frame_ready = false;
+        let pending_events = mpv.poll_events();
+        if let Some(message) = pending_events.failed {
+            log::warn!("mpv preview failed before keyframe seek: {message}");
+            self.warning = Some(format!("mpv preview failed: {message}"));
+        }
+        if let Err(error) = mpv.discard_published_frame() {
+            log::warn!("could not discard the pre-seek frame: {error}");
+        }
+        if let Err(error) = mpv.seek_keyframe(forward) {
+            log::warn!("{error}");
+            // No keyframe will arrive; stop treating the preview as pending.
+            self.mpv_frame_ready = true;
+        }
+        self.last_update = Instant::now();
     }
 
     pub(super) fn scrub(&mut self, target: Timestamp, media: &MediaFile) {

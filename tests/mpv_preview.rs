@@ -137,6 +137,55 @@ fn fast_seek_lands_on_the_previous_keyframe() {
 
 #[test]
 #[ignore = "requires libmpv and a GPU render backend"]
+fn relative_keyframe_seek_steps_between_keyframes() {
+    let mpv = start("sample-keyframes.mp4", true);
+    assert!(
+        wait_for(&mpv, Duration::from_secs(5), || mpv.position().is_some()),
+        "mpv did not report an initial position"
+    );
+
+    mpv.set_precise_seek(true)
+        .unwrap_or_else(|error| panic!("failed to enable precise seeking: {error}"));
+    mpv.seek(Timestamp::from_micros(200_000))
+        .unwrap_or_else(|error| panic!("precise seek failed: {error}"));
+    assert!(
+        wait_for(&mpv, Duration::from_secs(5), || {
+            mpv.position()
+                .is_some_and(|position| (150_000..=250_000).contains(&position.micros()))
+        }),
+        "precise seek did not land near 0.2 s: {:?}",
+        mpv.position()
+    );
+
+    for expected in [1_000_000, 2_000_000] {
+        mpv.seek_keyframe(true)
+            .unwrap_or_else(|error| panic!("forward keyframe seek failed: {error}"));
+        assert!(
+            wait_for(&mpv, Duration::from_secs(5), || {
+                mpv.position()
+                    .is_some_and(|position| position.micros().abs_diff(expected) <= 50_000)
+            }),
+            "forward keyframe seek did not land near {expected}: {:?}",
+            mpv.position()
+        );
+    }
+
+    for expected in [1_000_000, 0] {
+        mpv.seek_keyframe(false)
+            .unwrap_or_else(|error| panic!("backward keyframe seek failed: {error}"));
+        assert!(
+            wait_for(&mpv, Duration::from_secs(5), || {
+                mpv.position()
+                    .is_some_and(|position| position.micros().abs_diff(expected) <= 50_000)
+            }),
+            "backward keyframe seek did not land near {expected}: {:?}",
+            mpv.position()
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires libmpv and a GPU render backend"]
 fn precise_seek_lands_on_the_requested_position() {
     let mpv = start("sample-keyframes.mp4", true);
     assert!(
