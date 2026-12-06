@@ -3,6 +3,18 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
+## 0.4.4
+
+### Added
+
+- Remove a chapter from the export without deleting its segment: the Chapters tab has a remove
+  button per chapter and a restore button for hidden ones.
+
+### Fixed
+
+- Keyframe stepping now lands on the intended keyframe even with sub-millisecond timestamps, and
+  no longer falls back to a one-second step while the keyframe index is still building.
+
 ## 0.4.3
 
 ### Added
