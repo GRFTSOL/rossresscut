@@ -98,6 +98,7 @@ pub struct MultiExportRequest {
     streams: Option<StreamSelection>,
     smart_cut: Option<SmartCutContext>,
     chapter_titles: Vec<String>,
+    chapter_hidden: Vec<bool>,
 }
 
 impl MultiExportRequest {
@@ -125,6 +126,7 @@ impl MultiExportRequest {
             streams: None,
             smart_cut: None,
             chapter_titles: Vec::new(),
+            chapter_hidden: Vec::new(),
         })
     }
 
@@ -173,6 +175,15 @@ impl MultiExportRequest {
     /// Missing or blank entries fall back to `Segment N`.
     pub fn with_chapter_titles(mut self, titles: Vec<String>) -> Self {
         self.chapter_titles = titles;
+        self
+    }
+
+    /// Marks segments whose chapter must not be written, in output order.
+    ///
+    /// Missing entries are treated as visible, so an empty list keeps every
+    /// chapter.
+    pub fn with_chapter_hidden(mut self, hidden: Vec<bool>) -> Self {
+        self.chapter_hidden = hidden;
         self
     }
 
@@ -370,6 +381,7 @@ pub struct MultiExport {
     streams: Option<StreamSelection>,
     smart_cut: Option<SmartCutContext>,
     chapter_titles: Vec<String>,
+    chapter_hidden: Vec<bool>,
 }
 
 enum Stage {
@@ -417,6 +429,7 @@ impl MultiExport {
             streams: request.streams,
             smart_cut: request.smart_cut,
             chapter_titles: request.chapter_titles,
+            chapter_hidden: request.chapter_hidden,
             total_duration: Duration::ZERO,
             completed_duration: Duration::ZERO,
             part_durations: vec![Duration::ZERO; segment_count],
@@ -881,18 +894,27 @@ impl MultiExport {
                     duration
                 };
                 let end = start.checked_add(duration).unwrap_or(start);
-                let title = self
-                    .chapter_titles
-                    .get(index)
-                    .filter(|title| !title.trim().is_empty())
-                    .cloned()
-                    .unwrap_or_else(|| format!("Segment {}", index + 1));
-                chapters.push(ChapterSpec { start, end, title });
+                // A hidden chapter still advances the output clock: its segment
+                // is exported, only the chapter marker is dropped.
+                if !self.chapter_hidden.get(index).copied().unwrap_or(false) {
+                    let title = self
+                        .chapter_titles
+                        .get(index)
+                        .filter(|title| !title.trim().is_empty())
+                        .cloned()
+                        .unwrap_or_else(|| format!("Segment {}", index + 1));
+                    chapters.push(ChapterSpec { start, end, title });
+                }
                 start = end;
             }
-            let path = self.work_dir.path().join("chapters.txt");
-            fs::write(&path, render_ffmetadata(&chapters)).map_err(MultiExportError::TempFile)?;
-            Some(path)
+            if chapters.is_empty() {
+                None
+            } else {
+                let path = self.work_dir.path().join("chapters.txt");
+                fs::write(&path, render_ffmetadata(&chapters))
+                    .map_err(MultiExportError::TempFile)?;
+                Some(path)
+            }
         } else {
             None
         };

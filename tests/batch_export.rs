@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration as StdDuration, Instant};
 
-use rossresscut::application::{Application, BatchItemStatus, BatchRequest};
+use rossresscut::application::{Application, BatchItemStatus, BatchRequest, BatchSegment};
 use rossresscut::domain::time::Timestamp;
 
 #[test]
@@ -17,10 +17,11 @@ fn exports_a_queued_file_with_the_current_segments() {
     let mut application = Application::new();
     let started = application.start_batch(BatchRequest {
         files: vec![source.clone()],
-        segments: vec![(
-            Timestamp::from_micros(200_000),
-            Timestamp::from_micros(800_000),
-        )],
+        segments: vec![BatchSegment {
+            start: Timestamp::from_micros(200_000),
+            end: Timestamp::from_micros(800_000),
+            chapter: true,
+        }],
         output_directory: Some(directory.clone()),
         chapters: false,
         title: None,
@@ -58,10 +59,11 @@ fn skips_files_without_a_matching_segment() {
     let mut application = Application::new();
     application.start_batch(BatchRequest {
         files: vec![source],
-        segments: vec![(
-            Timestamp::from_micros(5_000_000),
-            Timestamp::from_micros(6_000_000),
-        )],
+        segments: vec![BatchSegment {
+            start: Timestamp::from_micros(5_000_000),
+            end: Timestamp::from_micros(6_000_000),
+            chapter: true,
+        }],
         output_directory: Some(directory.clone()),
         chapters: false,
         title: None,
@@ -105,7 +107,11 @@ fn merges_the_batch_outputs_into_one_file() {
     let mut application = Application::new();
     let started = application.start_batch(BatchRequest {
         files: vec![first, second],
-        segments: vec![(Timestamp::from_micros(0), Timestamp::from_micros(400_000))],
+        segments: vec![BatchSegment {
+            start: Timestamp::from_micros(0),
+            end: Timestamp::from_micros(400_000),
+            chapter: true,
+        }],
         output_directory: Some(outputs.clone()),
         chapters: false,
         title: None,

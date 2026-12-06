@@ -102,7 +102,7 @@ impl Application {
         self.selected_segment = None;
         self.selection.clear();
         self.clipboard.clear();
-        self.reset_chapter_titles();
+        self.reset_chapters();
         self.history.clear();
         self.redo_stack.clear();
     }
@@ -131,6 +131,7 @@ impl Application {
                         )
                         .unwrap_or_else(|| Timeline::new(media.path.clone()));
                         self.chapter_titles = project.chapter_titles;
+                        self.hidden_chapters = project.hidden_chapters;
                         self.timeline_revision += 1;
                     }
                     None => {

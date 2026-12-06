@@ -82,9 +82,30 @@ impl Application {
             .unwrap_or_else(|| format!("Segment {}", index + 1))
     }
 
-    /// Drops every custom title.
-    pub(super) fn reset_chapter_titles(&mut self) {
+    /// Drops every custom title and every hidden-chapter flag.
+    pub(super) fn reset_chapters(&mut self) {
         self.chapter_titles.clear();
+        self.hidden_chapters.clear();
+    }
+
+    /// Returns whether the segment's chapter is excluded from the export.
+    pub fn chapter_hidden(&self, segment: SegmentId) -> bool {
+        self.hidden_chapters.contains(&segment)
+    }
+
+    /// Excludes or restores the export chapter of a segment.
+    ///
+    /// The segment itself stays in the timeline and is still exported; only
+    /// its chapter marker is dropped from the output metadata.
+    pub fn set_chapter_hidden(&mut self, segment: SegmentId, hidden: bool) {
+        let changed = if hidden {
+            self.hidden_chapters.insert(segment)
+        } else {
+            self.hidden_chapters.remove(&segment)
+        };
+        if changed {
+            self.timeline_revision += 1;
+        }
     }
 }
 
@@ -111,5 +132,19 @@ mod tests {
         application.set_chapter_title(id, "   ".to_owned());
         assert!(application.chapter_title(id).is_none());
         assert_eq!(application.export_chapter_title(id, 2), "Segment 3");
+    }
+
+    #[test]
+    fn toggles_hidden_chapters_by_segment_id() {
+        let mut application = Application::new();
+        let id = SegmentId::new(7);
+
+        assert!(!application.chapter_hidden(id));
+
+        application.set_chapter_hidden(id, true);
+        assert!(application.chapter_hidden(id));
+
+        application.set_chapter_hidden(id, false);
+        assert!(!application.chapter_hidden(id));
     }
 }

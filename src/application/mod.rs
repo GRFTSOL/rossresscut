@@ -37,7 +37,9 @@ mod waveform;
 
 #[cfg(feature = "mpv-preview")]
 use crate::media::preview::{MpvPreview, MpvPreviewError};
-pub use batch::{BatchItem, BatchItemStatus, BatchMerge, BatchRequest, BatchSkipReason};
+pub use batch::{
+    BatchItem, BatchItemStatus, BatchMerge, BatchRequest, BatchSegment, BatchSkipReason,
+};
 pub use export::{ExportCommandError, ExportStage, ExportStatus};
 use export::{ExportJob, JobEvent};
 #[cfg(feature = "mpv-preview")]
@@ -130,6 +132,7 @@ pub struct Application {
     selection: BTreeSet<SegmentId>,
     clipboard: Vec<Segment>,
     chapter_titles: BTreeMap<SegmentId, String>,
+    hidden_chapters: BTreeSet<SegmentId>,
     history: Vec<TimelineSnapshot>,
     redo_stack: Vec<TimelineSnapshot>,
     rng_state: u64,
@@ -170,6 +173,7 @@ pub(super) struct PendingProject {
     pub(super) segments: Vec<Segment>,
     pub(super) next_id: u64,
     pub(super) chapter_titles: BTreeMap<SegmentId, String>,
+    pub(super) hidden_chapters: BTreeSet<SegmentId>,
 }
 
 /// Options applied to one export run.
@@ -564,6 +568,11 @@ impl Application {
             return Err(ExportCommandError::NoSegment);
         }
 
+        let chapter_hidden: Vec<bool> = segments
+            .iter()
+            .map(|segment| self.chapter_hidden(segment.id()))
+            .collect();
+
         // Chapters use the actual container length of each produced part, which
         // is only known after cutting. A single segment therefore takes the
         // multi-segment path when chapters are requested.
@@ -613,6 +622,7 @@ impl Application {
         let request = MultiExportRequest::new(source, export_segments, output.clone())
             .ok_or(ExportCommandError::InvalidOutput)?
             .with_chapters(options.chapters)
+            .with_chapter_hidden(chapter_hidden)
             .with_chapter_titles(chapter_titles)
             .with_title(options.title)
             .with_subtitle(subtitle)

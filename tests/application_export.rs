@@ -433,6 +433,102 @@ fn exports_custom_chapter_titles() {
 }
 
 #[test]
+fn exports_without_a_deleted_chapter() {
+    let directory = fixture_directory();
+    let source = directory.join("source.mp4");
+    let output = directory.join("deleted-chapter.mp4");
+    generate_fixture(&source);
+
+    let mut application = Application::new();
+    application.open_media(source);
+    wait_for_ready(&mut application);
+
+    let mut ids = Vec::new();
+    for (start, end) in [(0, 5), (5, 10)] {
+        application.set_in_point(Timestamp::from_micros(start * 1_000_000));
+        application.set_out_point(Timestamp::from_micros(end * 1_000_000));
+        ids.push(
+            application
+                .add_segment()
+                .expect("create a segment from the markers"),
+        );
+    }
+    application.set_chapter_title(ids[0], "Opening".to_owned());
+    application.set_chapter_title(ids[1], "Climax".to_owned());
+    application.set_chapter_hidden(ids[0], true);
+
+    application
+        .start_export(
+            output.clone(),
+            rossresscut::application::ExportOptions {
+                chapters: true,
+                ..Default::default()
+            },
+        )
+        .expect("start multi-segment export");
+    wait_for_export(&mut application);
+
+    assert!(
+        matches!(application.export_status(), ExportStatus::Completed { .. }),
+        "export did not complete: {:?}",
+        application.export_status()
+    );
+    // The deleted chapter's segment is still exported, so the output keeps
+    // both segments while only one chapter remains.
+    assert_eq!(chapter_titles(&output), vec!["Climax"]);
+    assert!(
+        (output_duration(&output) - 10.0).abs() < 1.0,
+        "the deleted chapter must not remove its segment"
+    );
+
+    if let Err(error) = fs::remove_dir_all(&directory) {
+        eprintln!("could not remove {}: {error}", directory.display());
+    }
+}
+
+#[test]
+fn removes_a_source_chapter_from_the_export() {
+    let directory = fixture_directory();
+    let source = PathBuf::from("tests/fixtures/sample.mkv");
+    let output = directory.join("source-chapters.mkv");
+
+    let mut application = Application::new();
+    application.open_media(source);
+    wait_for_ready(&mut application);
+
+    let ids: Vec<_> = application
+        .timeline()
+        .segments()
+        .iter()
+        .map(|segment| segment.id())
+        .collect();
+    assert_eq!(ids.len(), 2, "the two container chapters become segments");
+    application.set_chapter_hidden(ids[0], true);
+
+    application
+        .start_export(
+            output.clone(),
+            rossresscut::application::ExportOptions {
+                chapters: true,
+                ..Default::default()
+            },
+        )
+        .expect("start export");
+    wait_for_export(&mut application);
+
+    assert!(
+        matches!(application.export_status(), ExportStatus::Completed { .. }),
+        "export did not complete: {:?}",
+        application.export_status()
+    );
+    assert_eq!(chapter_titles(&output), vec!["Closing"]);
+
+    if let Err(error) = fs::remove_dir_all(&directory) {
+        eprintln!("could not remove {}: {error}", directory.display());
+    }
+}
+
+#[test]
 fn single_segment_chapter_uses_the_actual_output_duration() {
     let directory = fixture_directory();
     let source = directory.join("source.mp4");

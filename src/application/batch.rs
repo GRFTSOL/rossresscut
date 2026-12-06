@@ -72,13 +72,24 @@ pub enum BatchSkipReason {
     Cancelled,
 }
 
+/// One segment applied to every queued file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BatchSegment {
+    /// Start on the source timeline.
+    pub start: Timestamp,
+    /// End on the source timeline.
+    pub end: Timestamp,
+    /// Whether the exported chapter for this segment should be written.
+    pub chapter: bool,
+}
+
 /// What every queued file should be exported with.
 #[derive(Clone, Debug)]
 pub struct BatchRequest {
     /// Files to process, in queue order.
     pub files: Vec<PathBuf>,
     /// Enabled segments of the current timeline.
-    pub segments: Vec<(Timestamp, Timestamp)>,
+    pub segments: Vec<BatchSegment>,
     /// Fixed output directory; `None` writes next to each source file.
     pub output_directory: Option<PathBuf>,
     /// Whether to generate chapters.
@@ -321,17 +332,18 @@ fn process_file(path: &Path, request: &BatchRequest, cancel: &AtomicBool) -> Bat
 }
 
 /// Keeps the parts of `segments` that fall inside `duration`.
-fn clamp_segments(
-    segments: &[(Timestamp, Timestamp)],
-    duration: Duration,
-) -> Vec<(Timestamp, Timestamp)> {
+fn clamp_segments(segments: &[BatchSegment], duration: Duration) -> Vec<BatchSegment> {
     let end = Timestamp::from_micros(i64::try_from(duration.micros()).unwrap_or(i64::MAX));
     segments
         .iter()
-        .filter_map(|(start, finish)| {
-            let start = *start.min(&end);
-            let finish = *finish.min(&end);
-            (start < finish).then_some((start, finish))
+        .filter_map(|segment| {
+            let start = segment.start.min(end);
+            let finish = segment.end.min(end);
+            (start < finish).then_some(BatchSegment {
+                start,
+                end: finish,
+                chapter: segment.chapter,
+            })
         })
         .collect()
 }
@@ -354,14 +366,14 @@ fn output_path(source: &Path, directory: Option<&Path>) -> PathBuf {
 
 fn export_single(
     source: &Path,
-    range: (Timestamp, Timestamp),
+    range: BatchSegment,
     output: &Path,
     request: &BatchRequest,
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let mut export = ExportRequest::new(source, range.0, range.1, output)
+    let mut export = ExportRequest::new(source, range.start, range.end, output)
         .ok_or_else(|| format!("could not build an export request for {}", source.display()))?;
-    if request.chapters {
+    if request.chapters && range.chapter {
         let duration = export.duration();
         export = export.with_chapters(vec![crate::media::export::ChapterSpec {
             start: Duration::ZERO,
@@ -402,18 +414,24 @@ fn export_single(
 
 fn export_multi(
     source: &Path,
-    ranges: &[(Timestamp, Timestamp)],
+    ranges: &[BatchSegment],
     output: &Path,
     request: &BatchRequest,
     cancel: &AtomicBool,
 ) -> Result<(), String> {
-    let segments: Vec<ExportSegment> = ranges
-        .iter()
-        .filter_map(|(start, finish)| ExportSegment::new(*start, *finish))
-        .collect();
+    let mut segments = Vec::with_capacity(ranges.len());
+    let mut chapter_hidden = Vec::with_capacity(ranges.len());
+    for range in ranges {
+        let Some(segment) = ExportSegment::new(range.start, range.end) else {
+            continue;
+        };
+        segments.push(segment);
+        chapter_hidden.push(!range.chapter);
+    }
     let multi = MultiExportRequest::new(source, segments, output)
         .ok_or_else(|| format!("could not build an export request for {}", source.display()))?
         .with_chapters(request.chapters)
+        .with_chapter_hidden(chapter_hidden)
         .with_title(request.title.clone());
 
     let mut process = MultiExport::start(multi).map_err(|error| error.to_string())?;
@@ -440,15 +458,21 @@ mod tests {
     fn clamps_segments_to_the_file_duration() {
         let duration = Duration::from_micros(5_000_000);
         let segments = [
-            (Timestamp::ZERO, Timestamp::from_micros(2_000_000)),
-            (
-                Timestamp::from_micros(4_000_000),
-                Timestamp::from_micros(9_000_000),
-            ),
-            (
-                Timestamp::from_micros(6_000_000),
-                Timestamp::from_micros(7_000_000),
-            ),
+            BatchSegment {
+                start: Timestamp::ZERO,
+                end: Timestamp::from_micros(2_000_000),
+                chapter: true,
+            },
+            BatchSegment {
+                start: Timestamp::from_micros(4_000_000),
+                end: Timestamp::from_micros(9_000_000),
+                chapter: false,
+            },
+            BatchSegment {
+                start: Timestamp::from_micros(6_000_000),
+                end: Timestamp::from_micros(7_000_000),
+                chapter: true,
+            },
         ];
 
         let ranges = clamp_segments(&segments, duration);
@@ -456,10 +480,11 @@ mod tests {
         assert_eq!(ranges.len(), 2);
         assert_eq!(
             ranges[1],
-            (
-                Timestamp::from_micros(4_000_000),
-                Timestamp::from_micros(5_000_000)
-            )
+            BatchSegment {
+                start: Timestamp::from_micros(4_000_000),
+                end: Timestamp::from_micros(5_000_000),
+                chapter: false,
+            }
         );
     }
 

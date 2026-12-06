@@ -4,7 +4,7 @@
 //! counter. It deliberately does not store the media metadata, keyframes or
 //! waveform: those are re-probed when the project is opened.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -146,6 +146,13 @@ struct ProjectSegment {
     /// Export chapter title, when one was set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chapter_title: Option<String>,
+    /// Whether this segment's export chapter is hidden.
+    #[serde(default, skip_serializing_if = "is_false")]
+    chapter_hidden: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn default_enabled() -> bool {
@@ -159,6 +166,7 @@ struct ProjectData {
     segments: Vec<Segment>,
     next_id: u64,
     chapter_titles: BTreeMap<SegmentId, String>,
+    hidden_chapters: BTreeSet<SegmentId>,
 }
 
 impl Application {
@@ -178,6 +186,7 @@ impl Application {
                 end: segment.end().micros(),
                 enabled: segment.enabled(),
                 chapter_title: self.chapter_titles.get(&segment.id()).cloned(),
+                chapter_hidden: self.hidden_chapters.contains(&segment.id()),
             })
             .collect();
 
@@ -222,6 +231,7 @@ impl Application {
             segments,
             next_id,
             chapter_titles,
+            hidden_chapters,
         } = project;
         let timeline =
             Timeline::restore(source.clone(), segments.clone(), next_id).ok_or_else(|| {
@@ -234,6 +244,7 @@ impl Application {
         self.reset_editing();
         self.timeline = timeline;
         self.chapter_titles = chapter_titles.clone();
+        self.hidden_chapters = hidden_chapters.clone();
         self.timeline_revision += 1;
 
         if source.is_file() {
@@ -241,6 +252,7 @@ impl Application {
                 segments,
                 next_id,
                 chapter_titles,
+                hidden_chapters,
             });
             self.start_probe(source);
             return Ok(());
@@ -262,10 +274,12 @@ impl Application {
         let segments = self.timeline.segments().to_vec();
         let next_id = self.timeline.next_id();
         let chapter_titles = self.chapter_titles.clone();
+        let hidden_chapters = self.hidden_chapters.clone();
         self.pending_project = Some(PendingProject {
             segments,
             next_id,
             chapter_titles,
+            hidden_chapters,
         });
         self.timeline.rebind(path.clone());
         self.start_probe(path);
@@ -319,6 +333,7 @@ fn read_project(path: &Path) -> Result<ProjectData, ProjectError> {
 
     let mut segments = Vec::with_capacity(file.timeline.segments.len());
     let mut chapter_titles = BTreeMap::new();
+    let mut hidden_chapters = BTreeSet::new();
     for saved in file.timeline.segments {
         let id = SegmentId::new(saved.id);
         let Some(segment) = Segment::new(
@@ -337,6 +352,9 @@ fn read_project(path: &Path) -> Result<ProjectData, ProjectError> {
                 chapter_titles.insert(id, title.to_owned());
             }
         }
+        if saved.chapter_hidden {
+            hidden_chapters.insert(id);
+        }
         segments.push(segment.with_enabled(saved.enabled));
     }
 
@@ -345,6 +363,7 @@ fn read_project(path: &Path) -> Result<ProjectData, ProjectError> {
         segments,
         next_id: file.timeline.next_id,
         chapter_titles,
+        hidden_chapters,
     })
 }
 
@@ -420,6 +439,21 @@ mod tests {
             data.chapter_titles.get(&first).map(String::as_str),
             Some("Intro")
         );
+    }
+
+    #[test]
+    fn saves_and_restores_hidden_chapters() {
+        let path = temporary_project("hidden-chapters");
+        let mut application = application_with_segments();
+        let first = application.timeline.segments()[1].id();
+        application.set_chapter_hidden(first, true);
+        application.save_project(&path).expect("save");
+
+        let data = read_project(&path).expect("parse");
+        fs::remove_file(&path).ok();
+
+        assert!(data.hidden_chapters.contains(&first));
+        assert_eq!(data.hidden_chapters.len(), 1);
     }
 
     #[test]

@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use crate::application::{
-    Application, BatchItemStatus, BatchSkipReason, ExportStage, ExportStatus, OpenState,
+    Application, BatchItemStatus, BatchSegment, BatchSkipReason, ExportStage, ExportStatus,
+    OpenState,
 };
 use crate::domain::media::{MediaFile, MediaStream, VideoStream};
 use crate::domain::segment::Segment;
@@ -375,6 +376,7 @@ impl RossresscutApp {
             output_position = end;
 
             let id = segment.id();
+            let hidden = self.application.chapter_hidden(id);
             let default_title = format!("Segment {}", index + 1);
             let mut title = self
                 .application
@@ -383,21 +385,51 @@ impl RossresscutApp {
                 .to_owned();
 
             ui.horizontal(|ui| {
-                ui.label(format!("#{}", index + 1));
-                ui.monospace(format!("{start} – {end}"));
+                let label = format!("#{}", index + 1);
+                if hidden {
+                    ui.add(egui::Label::new(
+                        egui::RichText::new(label).weak().strikethrough(),
+                    ));
+                } else {
+                    ui.label(label);
+                }
+                if hidden {
+                    ui.add(egui::Label::new(
+                        egui::RichText::new(format!("{start} – {end}"))
+                            .weak()
+                            .strikethrough(),
+                    ));
+                } else {
+                    ui.monospace(format!("{start} – {end}"));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let (icon, tooltip) = if hidden {
+                        (icons::ADD_CUT, strings.restore_chapter.as_str())
+                    } else {
+                        (icons::DELETE_SEGMENT, strings.delete_chapter.as_str())
+                    };
+                    if ui
+                        .add(egui::Button::new(icon).min_size(egui::vec2(28.0, 24.0)))
+                        .on_hover_text(tooltip)
+                        .clicked()
+                    {
+                        self.application.set_chapter_hidden(id, !hidden);
+                    }
+                });
             });
-            let changed = ui
-                .add(
-                    egui::TextEdit::singleline(&mut title)
-                        .hint_text(default_title)
-                        .desired_width(f32::INFINITY),
-                )
-                .changed();
-            if changed {
+            let widget = egui::TextEdit::singleline(&mut title)
+                .hint_text(default_title)
+                .desired_width(f32::INFINITY);
+            if hidden {
+                ui.add_enabled(false, widget);
+            } else if ui.add(widget).changed() {
                 self.application.set_chapter_title(id, title);
             }
         }
         ui.label(egui::RichText::new(strings.chapter_hint.as_str()).weak());
+        if !self.settings.export_chapters {
+            ui.label(egui::RichText::new(strings.chapters_disabled_hint.as_str()).weak());
+        }
     }
 
     pub(super) fn info_panel(&mut self, ui: &mut egui::Ui) {
@@ -472,13 +504,17 @@ impl RossresscutApp {
     }
 
     /// Returns the enabled segments of the current timeline.
-    pub(super) fn enabled_segments(&self) -> Vec<(Timestamp, Timestamp)> {
+    pub(super) fn enabled_segments(&self) -> Vec<BatchSegment> {
         self.application
             .timeline()
             .segments()
             .iter()
             .filter(|segment| segment.enabled())
-            .map(|segment| (segment.start(), segment.end()))
+            .map(|segment| BatchSegment {
+                start: segment.start(),
+                end: segment.end(),
+                chapter: !self.application.chapter_hidden(segment.id()),
+            })
             .collect()
     }
 
