@@ -267,9 +267,10 @@ impl Application {
             self.playback.mpv_seek_gate = None;
         } else if self.playback.mpv_seek_gate.as_ref().is_some_and(|gate| {
             !gate.target_reached
-                || gate
-                    .target_reached_at
-                    .is_none_or(|at| at.elapsed() < SEEK_TARGET_SETTLE)
+                || (gate.precise
+                    && gate
+                        .target_reached_at
+                        .is_none_or(|at| at.elapsed() < SEEK_TARGET_SETTLE))
         }) {
             // Drop nothing and publish nothing: the UI keeps its previous
             // texture until mpv confirms the seek target and has settled.
@@ -281,6 +282,13 @@ impl Application {
             None => None,
         };
         if texture.is_some() {
+            if let Some(gate) = self.playback.mpv_seek_gate.as_ref() {
+                log::debug!(
+                    "preview frame after seek in {:?} (precise={})",
+                    gate.started.elapsed(),
+                    gate.precise
+                );
+            }
             self.playback.mpv_frame_ready = true;
             self.playback.mpv_seek_gate = None;
         }
@@ -729,6 +737,8 @@ struct MpvSeekGate {
     target_reached: bool,
     target_reached_at: Option<Instant>,
     position_matched_at: Option<Instant>,
+    /// Precise seeks wait for the target frame to settle; keyframe seeks do not.
+    precise: bool,
 }
 
 /// Delay between confirming the seek target and accepting a texture. mpv can

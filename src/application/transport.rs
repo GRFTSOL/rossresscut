@@ -98,7 +98,7 @@ impl Application {
         let Some(media) = self.media.as_ref() else {
             return;
         };
-        self.playback.seek(target, media);
+        self.playback.seek_keyframe(target, media);
     }
 
     /// Seeks to the start of the media.

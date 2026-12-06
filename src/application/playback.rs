@@ -217,7 +217,7 @@ impl Playback {
             });
             if near {
                 let since = *gate.position_matched_at.get_or_insert_with(Instant::now);
-                if events.restarted || since.elapsed() >= SEEK_POSITION_SETTLE {
+                if events.restarted || !gate.precise || since.elapsed() >= SEEK_POSITION_SETTLE {
                     if !gate.target_reached {
                         gate.target_reached_at = Some(Instant::now());
                     }
@@ -303,6 +303,7 @@ impl Playback {
                     target_reached: false,
                     target_reached_at: None,
                     position_matched_at: None,
+                    precise: true,
                 });
                 let _ = mpv.set_precise_seek(true);
                 let _ = mpv.seek(Timestamp::ZERO);
@@ -413,6 +414,7 @@ impl Playback {
                 target_reached: false,
                 target_reached_at: None,
                 position_matched_at: None,
+                precise: true,
             });
             if let Err(error) = mpv.set_precise_seek(true).and_then(|()| mpv.seek(target)) {
                 log::warn!("{error}; deferring seek until mpv is ready");
@@ -431,6 +433,41 @@ impl Playback {
             self.start_audio(media);
         }
         self.last_update = Instant::now();
+    }
+
+    /// Seeks to a keyframe with a fast, non-precise mpv seek.
+    ///
+    /// The target already is a keyframe, so decoding towards an exact
+    /// timestamp only adds latency. The gate still blocks pre-seek frames, but
+    /// it releases as soon as mpv reports the target instead of waiting for
+    /// the settle delay used by precise seeks.
+    pub(super) fn seek_keyframe(&mut self, target: Timestamp, media: &MediaFile) {
+        self.position = target;
+        self.pending_frame = None;
+        self.warning = None;
+
+        #[cfg(feature = "mpv-preview")]
+        if let Some(mpv) = &self.mpv {
+            self.mpv_frame_ready = false;
+            self.mpv_seek_gate = Some(MpvSeekGate {
+                target,
+                started: Instant::now(),
+                target_reached: false,
+                target_reached_at: None,
+                position_matched_at: None,
+                precise: false,
+            });
+            if let Err(error) = mpv.set_precise_seek(false).and_then(|()| mpv.seek(target)) {
+                log::warn!("{error}; deferring seek until mpv is ready");
+                self.mpv_pending_seek = Some((target, false));
+            } else {
+                self.mpv_pending_seek = None;
+            }
+            self.last_update = Instant::now();
+            return;
+        }
+
+        self.seek(target, media);
     }
 
     pub(super) fn scrub(&mut self, target: Timestamp, media: &MediaFile) {
