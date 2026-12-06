@@ -355,7 +355,7 @@ UI widget
 
 ## 项目文件（ADR 0012）
 
-- `.rrc` 保存源路径、有序 Segment、`SegmentId` / `next_id` 与章节标题。
+- `.rrc` 保存源路径、有序 Segment、`SegmentId` / `next_id`、章节标题与隐藏章节标记。
 - 不保存媒体元数据、关键帧、波形与场景检测结果；打开项目时重新 probe。
 - 源文件缺失时只读加载，允许重新绑定后才能导出。
 - 自动保存按编辑后 2 秒节流；关闭媒体 / 窗口 / 应用时若有未保存修改则询问。
@@ -528,11 +528,11 @@ egui 帧内不会执行 FFprobe、FFmpeg、mpv 命令或音频解码，也不会
 UI 布局：
 
 ```text
-顶部：Windows 下自绘标题栏与菜单栏合一（高度 32 px）：
+顶部：Windows 下自绘标题栏与菜单栏合一：
      左侧菜单（File / Edit / Segments / Tools / View / Help），右侧只有最小化 / 最大化 / 关闭
 中央：视频预览（点击切换播放 / 暂停，滚轮按固定时长步进）
-右侧：可选的播放信息与批处理队列；下方 Segments / Chapters 两个 tab（默认 Segments）
-底部：时间轴单独一行；下方是播放控制（11 个控制按钮 + 音量按钮 + 片段起止时间输入框）；
+右侧：可选的播放信息与批处理队列；下方 Segments / Chapters 两个 tab（默认 Segments）。每个章节都可以从导出中移除，其对应的片段仍保留在时间线上。
+底部：时间轴单独一行；下方是播放控制；
      最底行左侧当前文件名，中间时间码，右侧 Export 按钮
 ```
 
@@ -558,14 +558,8 @@ mod + 滚轮 → 每格 ±10 秒
 
 步长在“设置 → 预览 → 跳转步长”中配置，单位为秒，保存到
 `config.toml` 的 `[preview] seek_step_micros`（整数微秒）。默认
-`6_666_667` 微秒，即 30 fps 下的 200 帧。作为参考，LosslessCut 的滚轮行为在
-`src/renderer/src/timelineWheel.ts`（master，查阅于 2026-11-07）：无修饰键时
-`amount = delta * wheelSensitivity * 0.2` 秒，`wheelSensitivity` 默认 `0.2`
-（`src/main/configStore.ts`）；Windows 一格滚轮约 100 px，因此约 4 秒。
-Shift+滚轮为关键帧步进，Alt+滚轮为单帧步进。本项目的默认步长比 LosslessCut
-的默认值更大。控制按钮中的上一秒 / 下一秒对应 `previous_second` /
-`next_second`（默认 Alt+Left / Alt+Right）；单帧步进只有快捷键 `previous_frame` /
-`next_frame`（默认 `,` / `.`），没有按钮。
+`6_666_667` 微秒（6.67 秒）。控制按钮中的上一秒 / 下一秒对应 `previous_second` /
+`next_second`；单帧步进只有快捷键 `previous_frame` / `next_frame`，没有按钮。
 
 滚轮交互占用了 command / ctrl 修饰键，因此 egui 的 ctrl+滚轮界面缩放被显式关闭（`InputOptions::zoom_modifier = Modifiers::NONE`）。
 

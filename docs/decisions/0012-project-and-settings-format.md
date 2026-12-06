@@ -62,6 +62,9 @@ chapter_title = "Opening"
 `chapter_title` is an optional export chapter title. When an old project lacks this field, it is
 treated as "not set", so the format version stays at `version = 1`.
 
+`chapter_hidden = true` marks a segment whose export chapter is omitted while the segment itself
+is still exported. The field defaults to `false` and is omitted when false.
+
 The settings file is sectioned by domain: `[general]` (application settings), `[preview]` (preview
 step size, etc.), and `[export]` (export settings).
 

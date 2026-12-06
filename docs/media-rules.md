@@ -348,6 +348,9 @@ An export must not be marked successful before it has finished successfully.
   the requested duration; for this reason, single-segment export with chapters enabled also goes
   through temporary segments + concat.
 - Chapter titles are stored by `SegmentId`; a blank title falls back to `Segment N`.
+- A segment can be marked chapter-hidden: its part is still exported, but no chapter marker is
+  written for it. The hidden flag is stored by `SegmentId` and only applies when chapters are
+  enabled globally.
 - Merging does not generate chapters: chapters from different files cannot be reliably stacked.
 
 ## Batch processing and merging

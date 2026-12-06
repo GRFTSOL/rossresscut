@@ -141,9 +141,22 @@ The UI is not allowed to modify domain state directly.
   is still delivered to the text box, and only the topmost window responds.
 - The "View" menu provides fullscreen and reset / increase / decrease font size; the
   settings entry is in the Tools menu.
-- Default shortcuts are listed in `README.md`; menu commands without a default can also be bound
-  here. Settings are persisted as TOML to `$XDG_CONFIG_HOME/rossresscut/config.toml` (falling
-  back to `~/.config`).
+- Default shortcuts:
+
+  | Action | Default | Action | Default |
+  | --- | --- | --- | --- |
+  | Play / pause | `Space` | Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` |
+  | Set cut start | `Alt+I` | Cut / copy / paste | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` |
+  | Set cut end / finish | `Alt+O` | Select all | `Ctrl+A` |
+  | Split segment | `Alt+B` | Previous / next segment | `↑` / `↓` |
+  | Delete segment | `Delete` | Previous / next second | `Shift+←` / `Shift+→` |
+  | Clear markers | `Escape` | Previous / next keyframe | `Alt+←` / `Alt+→` |
+  | Close media | `Ctrl+W` | Previous / next frame | `,` / `.` |
+  | Open settings | `Ctrl+,` | Export panel / run export | `Alt+E` |
+  | Auto cut silence | `Alt+S` | | |
+
+  Menu commands without a default can also be bound here. Settings are persisted as TOML to
+  `$XDG_CONFIG_HOME/rossresscut/config.toml` (falling back to `~/.config`).
 - The sidebar playback info is hidden by default and toggled by "View > Show playback
   info"; the info shows only the decoder (the actual hwdec), frame, video, and audio.
   Below it are two tabs, Segments / Chapters, with Segments by default.

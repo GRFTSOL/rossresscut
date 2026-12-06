@@ -363,8 +363,8 @@ Major architecture decisions are recorded in `docs/decisions/`, named
 
 ## Project Files (ADR 0012)
 
-- `.rrc` stores the source path, ordered Segments, `SegmentId` / `next_id`, and
-  chapter titles.
+- `.rrc` stores the source path, ordered Segments, `SegmentId` / `next_id`,
+  chapter titles, and hidden-chapter flags.
 - Media metadata, keyframes, waveforms, and scene detection results are not
   saved; the file is probed again when the project is opened.
 - When the source file is missing, the project loads read-only; export is
@@ -552,11 +552,11 @@ and channels are never blocked on.
 UI layout:
 
 ```text
-Top: self-drawn title bar merged with the menu bar on Windows (32 px high):
+Top: self-drawn title bar merged with the menu bar on Windows:
      menus on the left (File / Edit / Segments / Tools / View / Help), only minimize / maximize / close on the right
 Center: video preview (click to toggle play / pause, wheel steps by a fixed duration)
-Right: optional playback info and batch queue; below them two tabs, Segments / Chapters (Segments by default)
-Bottom: the timeline on its own row; below it are the playback controls (11 control buttons + volume button + segment start/end time fields);
+Right: optional playback info and batch queue; below them two tabs, Segments / Chapters (Segments by default). Each chapter can be removed from the export while its segment stays in the timeline.
+Bottom: the timeline on its own row; below it are the playback controls;
      the bottom row shows the current file name on the left, the timecode in the middle, and the Export button on the right
 ```
 
@@ -583,17 +583,9 @@ mod + wheel → ±10 seconds per notch
 
 The step is configured under “Settings → Preview → Seek step”, in seconds, and
 saved to `[preview] seek_step_micros` in `config.toml` (integer microseconds).
-The default is `6_666_667` microseconds, i.e. 200 frames at 30 fps. For
-reference, LosslessCut's wheel behavior is in
-`src/renderer/src/timelineWheel.ts` (master, consulted 2026-11-07): with no
-modifier, `amount = delta * wheelSensitivity * 0.2` seconds, with
-`wheelSensitivity` defaulting to `0.2` (`src/main/configStore.ts`); one wheel
-notch on Windows is about 100 px, hence about 4 seconds. Shift+wheel steps by
-keyframes, Alt+wheel steps by single frames. This project's default step is
-larger than LosslessCut's default. The previous second / next second control
-buttons correspond to `previous_second` / `next_second` (default Alt+Left /
-Alt+Right); single-frame stepping only has the `previous_frame` /
-`next_frame` shortcuts (default `,` / `.`), with no buttons.
+The default is `6_666_667` microseconds (6.67 s). The previous / next second
+buttons use `previous_second` / `next_second`; single-frame stepping only has
+the `previous_frame` / `next_frame` shortcuts, with no buttons.
 
 Wheel interaction consumes the command / ctrl modifier, so egui's ctrl+wheel UI
 zoom is explicitly disabled (`InputOptions::zoom_modifier = Modifiers::NONE`).

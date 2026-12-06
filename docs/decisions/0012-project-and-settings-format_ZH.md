@@ -60,6 +60,9 @@ chapter_title = "Opening"
 `chapter_title` 是可选的导出章节标题。旧项目没有该字段时按“未设置”处理，
 因此格式版本保持 `version = 1`。
 
+`chapter_hidden = true` 表示该片段不写入导出章节，但片段本身仍会导出。该字段默认 `false`，
+为 `false` 时不会写入文件。
+
 设置文件按领域分节：`[general]`（应用设置）、`[preview]`（预览步长等）
 与 `[export]`（导出设置）。
 
