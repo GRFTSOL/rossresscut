@@ -3,6 +3,17 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
+## 0.4.5
+
+### Fixed
+
+- Keyframe stepping no longer stalls when a keyframe's PTS is within about 1 ms of the fast seek
+  target.
+- Segment labels no longer wrap in the side panel: buttons fill the row, and the panel has a
+  dynamic minimum width that follows the current font.
+- The chapter remove / restore button keeps clear of the vertical scrollbar.
+- Dragging a file into the window now focuses it, so shortcuts work immediately.
+
 ## 0.4.4
 
 ### Added
