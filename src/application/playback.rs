@@ -440,11 +440,20 @@ impl Playback {
     /// The target already is a keyframe, so decoding towards an exact
     /// timestamp only adds latency. The gate still blocks pre-seek frames, but
     /// it releases as soon as mpv reports the target instead of waiting for
-    /// the settle delay used by precise seeks.
-    pub(super) fn seek_keyframe(&mut self, target: Timestamp, media: &MediaFile) {
+    /// the settle delay used by precise seeks. `seek_position` may be a little
+    /// past `target` so mpv's fast seek actually selects that keyframe.
+    pub(super) fn seek_keyframe(
+        &mut self,
+        target: Timestamp,
+        seek_position: Timestamp,
+        media: &MediaFile,
+    ) {
         self.position = target;
         self.pending_frame = None;
         self.warning = None;
+
+        #[cfg(not(feature = "mpv-preview"))]
+        let _ = seek_position;
 
         #[cfg(feature = "mpv-preview")]
         if let Some(mpv) = &self.mpv {
@@ -467,9 +476,12 @@ impl Playback {
                 position_matched_at: None,
                 precise: false,
             });
-            if let Err(error) = mpv.set_precise_seek(false).and_then(|()| mpv.seek(target)) {
+            if let Err(error) = mpv
+                .set_precise_seek(false)
+                .and_then(|()| mpv.seek(seek_position))
+            {
                 log::warn!("{error}; deferring seek until mpv is ready");
-                self.mpv_pending_seek = Some((target, false));
+                self.mpv_pending_seek = Some((seek_position, false));
             } else {
                 self.mpv_pending_seek = None;
             }

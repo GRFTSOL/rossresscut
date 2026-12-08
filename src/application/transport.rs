@@ -1,6 +1,6 @@
 //! Playback transport commands: play, pause, seek, scrub and stepping.
 
-use crate::domain::media::MediaStream;
+use crate::domain::media::{KeyframeIndex, MediaStream};
 use crate::domain::time::{Duration, Timestamp};
 
 use super::Application;
@@ -102,16 +102,18 @@ impl Application {
         let Some(target) = target else {
             return;
         };
+        let margin = keyframe_seek_margin(index, target);
 
         if self.playback.playing {
             self.pause();
         }
         self.playback.position = base;
         let target = clamp_position(target, duration);
+        let seek_position = Timestamp::from_micros(target.micros().saturating_add(margin));
         let Some(media) = self.media.as_ref() else {
             return;
         };
-        self.playback.seek_keyframe(target, media);
+        self.playback.seek_keyframe(target, seek_position, media);
     }
 
     /// Seeks to the start of the media.
@@ -199,5 +201,62 @@ impl Application {
         };
         let target = clamp_position(Timestamp::from_micros(position), media.duration);
         self.playback.seek(target, media);
+    }
+}
+
+/// How far past a keyframe's PTS a fast seek aims.
+///
+/// mpv's keyframe seek (`hr-seek=no`) rounds the target enough that a value at
+/// the exact PTS can still land on the previous keyframe. Two milliseconds is
+/// past that rounding while staying below one frame of any realistic rate.
+const KEYFRAME_SEEK_MARGIN_MICROS: i64 = 2_000;
+
+/// Returns the offset to add to `target` so the fast seek selects it.
+///
+/// The margin is capped at half the distance to the next keyframe, so an
+/// intra-only source can never skip a keyframe.
+fn keyframe_seek_margin(index: &KeyframeIndex, target: Timestamp) -> i64 {
+    let gap = index
+        .next(target)
+        .map_or(KEYFRAME_SEEK_MARGIN_MICROS, |next| {
+            (next.micros() - target.micros()).max(0) / 2
+        });
+    gap.clamp(1, KEYFRAME_SEEK_MARGIN_MICROS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyframe_seek_margin_uses_the_full_margin_for_normal_gaps() {
+        let index = KeyframeIndex::new(vec![
+            Timestamp::from_micros(53_753_700),
+            Timestamp::from_micros(57_689_967),
+        ]);
+
+        assert_eq!(
+            keyframe_seek_margin(&index, Timestamp::from_micros(53_753_700)),
+            KEYFRAME_SEEK_MARGIN_MICROS
+        );
+        // The last keyframe has no next keyframe and still gets the margin.
+        assert_eq!(
+            keyframe_seek_margin(&index, Timestamp::from_micros(57_689_967)),
+            KEYFRAME_SEEK_MARGIN_MICROS
+        );
+    }
+
+    #[test]
+    fn keyframe_seek_margin_never_reaches_the_next_keyframe() {
+        let index = KeyframeIndex::new(vec![
+            Timestamp::from_micros(1_000),
+            Timestamp::from_micros(2_000),
+        ]);
+
+        // Half of the 1 ms gap is 500 us, below the 2 ms cap.
+        assert_eq!(
+            keyframe_seek_margin(&index, Timestamp::from_micros(1_000)),
+            500
+        );
     }
 }
