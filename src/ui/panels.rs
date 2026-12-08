@@ -238,12 +238,17 @@ impl RossresscutApp {
                     } else {
                         color.gamma_multiply(0.5)
                     };
-                    let mut button = egui::Button::new(label).fill(fill);
+                    let mut button = egui::Button::new(label)
+                        .fill(fill)
+                        .wrap_mode(egui::TextWrapMode::Extend);
                     if selected {
                         button =
                             button.stroke(egui::Stroke::new(1.5, ui.visuals().strong_text_color()));
                     }
-                    if ui.add(button).clicked() {
+                    // Fill the row so the list edges line up, leaving one item
+                    // gap on the right so the button does not touch the panel.
+                    let width = (ui.available_width() - ui.spacing().item_spacing.x).max(0.0);
+                    if ui.add(button.min_size(egui::vec2(width, 0.0))).clicked() {
                         let additive =
                             ui.input(|input| input.modifiers.command || input.modifiers.ctrl);
                         if additive {
@@ -403,6 +408,9 @@ impl RossresscutApp {
                     ui.monospace(format!("{start} – {end}"));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Match the segment list: keep one item gap on the right so
+                    // the vertical scrollbar cannot cover the button.
+                    ui.add_space(ui.spacing().item_spacing.x);
                     let (icon, tooltip) = if hidden {
                         (icons::ADD_CUT, strings.restore_chapter.as_str())
                     } else {
@@ -432,11 +440,57 @@ impl RossresscutApp {
         }
     }
 
+    /// Minimum width for the information panel so segment labels never wrap.
+    ///
+    /// Measures the widest row with the current font and adds the checkbox,
+    /// the item gaps, the scrollbar and the panel frame margins. It is
+    /// recomputed every frame, so a font or zoom change widens the panel on the
+    /// next frame instead of wrapping the label.
+    fn info_panel_min_width(&self, ui: &egui::Ui) -> f32 {
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let widest = self
+            .application
+            .timeline()
+            .segments()
+            .iter()
+            .enumerate()
+            .map(|(index, segment)| {
+                let label = format!(
+                    "#{} {} – {} ({})",
+                    index + 1,
+                    segment.start(),
+                    segment.end(),
+                    segment.duration()
+                );
+                ui.painter()
+                    .layout_no_wrap(label, font.clone(), egui::Color32::WHITE)
+                    .size()
+                    .x
+            })
+            .fold(0.0_f32, f32::max);
+
+        let spacing = ui.spacing();
+        let scrollbar = spacing.scroll.bar_width
+            + spacing.scroll.bar_inner_margin
+            + spacing.scroll.bar_outer_margin;
+        let chrome = spacing.icon_width
+            + spacing.button_padding.x * 2.0
+            + spacing.item_spacing.x * 2.0
+            + scrollbar
+            + egui::Frame::side_top_panel(ui.style())
+                .total_margin()
+                .sum()
+                .x;
+        (widest + chrome).max(360.0)
+    }
+
     pub(super) fn info_panel(&mut self, ui: &mut egui::Ui) {
         let strings = self.strings();
+        let min_width = self.info_panel_min_width(ui);
         egui::Panel::right("media_information")
             .resizable(true)
             .default_size(360.0)
+            .min_size(min_width)
             .show(ui, |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                 egui::ScrollArea::vertical().show(ui, |ui| {

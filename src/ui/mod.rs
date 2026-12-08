@@ -268,17 +268,26 @@ impl RossresscutApp {
 
     /// Opens a single dropped file directly and asks about several at once.
     fn handle_dropped_files(&mut self, context: &egui::Context) {
-        let dropped: Vec<PathBuf> = context.input(|input| {
-            input
+        let (dropped, hovering) = context.input(|input| {
+            let dropped: Vec<PathBuf> = input
                 .raw
                 .dropped_files
                 .iter()
                 .map(|file| file.path().to_path_buf())
-                .collect()
+                .collect();
+            (dropped, !input.raw.hovered_files.is_empty())
         });
+
+        // A drag or drop can arrive while another window is focused; request
+        // focus so keyboard shortcuts work as soon as the file is opened.
+        if hovering && !context.input(|input| input.raw.focused) {
+            context.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
         if dropped.is_empty() {
             return;
         }
+        context.send_viewport_cmd(egui::ViewportCommand::Focus);
+        context.request_repaint();
         log::info!("dropped {} file(s): {:?}", dropped.len(), dropped);
 
         if dropped.len() == 1 {
