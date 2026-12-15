@@ -538,6 +538,52 @@ impl Application {
         output: PathBuf,
         options: ExportOptions,
     ) -> Result<(), ExportCommandError> {
+        let source = self
+            .timeline
+            .source()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "<none>".to_owned());
+        let segments = self
+            .timeline
+            .segments()
+            .iter()
+            .filter(|segment| segment.enabled())
+            .count();
+        let chapters = options.chapters;
+        let smart_cut = options.smart_cut;
+        let result = self.start_export_inner(output.clone(), options);
+        match &result {
+            Ok(()) => {
+                let duration = match self.export_status() {
+                    ExportStatus::Running { duration, .. } => duration.to_string(),
+                    _ => "unknown".to_owned(),
+                };
+                log::info!(
+                    "export started: output={} source={} segments={} duration={} smart_cut={} chapters={}",
+                    output.display(),
+                    source,
+                    segments,
+                    duration,
+                    smart_cut,
+                    chapters
+                );
+            }
+            Err(error) => {
+                log::error!(
+                    "export rejected: output={} source={} error={error}",
+                    output.display(),
+                    source
+                );
+            }
+        }
+        result
+    }
+
+    fn start_export_inner(
+        &mut self,
+        output: PathBuf,
+        options: ExportOptions,
+    ) -> Result<(), ExportCommandError> {
         if !matches!(self.state, OpenState::Ready) {
             return Err(ExportCommandError::NoMedia);
         }
@@ -646,6 +692,12 @@ impl Application {
     /// The status becomes [`ExportStatus::Cancelled`] after the process exits.
     pub fn cancel_export(&mut self) {
         if let Some(job) = self.export.as_mut() {
+            if !job.cancel_requested {
+                log::info!(
+                    "export cancellation requested: output={}",
+                    job.output.display()
+                );
+            }
             job.cancel_requested = true;
             job.cancel();
         }
@@ -696,10 +748,18 @@ impl Application {
                         stage,
                     }) => {
                         job.out_time = out_time;
+                        if let Some(stage) = stage {
+                            job.set_stage(stage);
+                        }
                         progress = Some((job.output.clone(), out_time, duration, stage));
                     }
                     Some(JobEvent::Finished { error }) => {
-                        finished = Some((job.output.clone(), job.cancel_requested, error));
+                        finished = Some((
+                            job.output.clone(),
+                            job.cancel_requested,
+                            job.stage_label(),
+                            error,
+                        ));
                         break;
                     }
                 }
@@ -716,14 +776,31 @@ impl Application {
             changed = true;
         }
 
-        if let Some((output, cancelled, error)) = finished {
+        if let Some((output, cancelled, stage, error)) = finished {
             self.export = None;
             self.export_status = if cancelled {
+                log::warn!(
+                    "export cancelled: output={} stage={stage} detail={}",
+                    output.display(),
+                    error.as_deref().unwrap_or("none")
+                );
                 ExportStatus::Cancelled
             } else {
                 match error {
-                    None => ExportStatus::Completed { output },
-                    Some(message) => ExportStatus::Failed { output, message },
+                    None => {
+                        log::info!(
+                            "export completed: output={} stage={stage}",
+                            output.display()
+                        );
+                        ExportStatus::Completed { output }
+                    }
+                    Some(message) => {
+                        log::error!(
+                            "export failed: output={} stage={stage} error={message}",
+                            output.display()
+                        );
+                        ExportStatus::Failed { output, message }
+                    }
                 }
             };
             changed = true;

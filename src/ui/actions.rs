@@ -119,6 +119,10 @@ impl RossresscutApp {
             self.about_open = false;
             return true;
         }
+        if self.log_window_open {
+            self.log_window_open = false;
+            return true;
+        }
         if self.ffmpeg_command_open {
             self.ffmpeg_command_open = false;
             return true;
@@ -396,12 +400,18 @@ mod tests {
     fn escape_closes_one_window_at_a_time() {
         let mut app = RossresscutApp {
             about_open: true,
+            log_window_open: true,
             export_panel_open: true,
             ..Default::default()
         };
 
         assert!(app.close_top_window());
         assert!(!app.about_open, "the last rendered window closes first");
+        assert!(app.log_window_open);
+        assert!(app.export_panel_open);
+
+        assert!(app.close_top_window());
+        assert!(!app.log_window_open);
         assert!(app.export_panel_open);
 
         assert!(app.close_top_window());

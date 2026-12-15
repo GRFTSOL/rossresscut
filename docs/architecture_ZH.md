@@ -385,7 +385,7 @@ src/
 ├── main.rs                    二进制入口：日志初始化、启动窗口、错误退出
 ├── lib.rs                     库根：导出各层模块
 ├── error.rs                   应用错误类型（上下文 + source 链）
-├── logging.rs                 进程级日志初始化
+├── logging.rs                 进程级日志：按日日志文件与会话内存日志尾部
 ├── application/
 │   ├── mod.rs                 Application 状态、OpenState、查询与导出入口
 │   ├── media.rs               打开媒体、FFprobe 轮询、关键帧后台索引
@@ -445,6 +445,7 @@ src/
     ├── fonts.rs               字体发现与字体选择器
     ├── dialogs.rs             XDG 门户文件/目录选择与关闭确认
     ├── diagnostics.rs         测试用诊断驱动（预览尺寸、自动播放等）
+    ├── log_window.rs          本次运行的日志查看、日志路径与诊断摘要
     ├── icons.rs               Nerd Font 图标字形常量
     └── i18n.rs                语言枚举、强类型字符串与嵌入资源
 ```

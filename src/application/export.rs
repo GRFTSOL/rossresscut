@@ -124,6 +124,7 @@ pub(crate) struct ExportJob {
     pub(crate) duration: Duration,
     pub(crate) out_time: Timestamp,
     pub(crate) cancel_requested: bool,
+    stage: Option<ExportStage>,
     process: ExportProcessKind,
 }
 
@@ -156,6 +157,7 @@ impl ExportJob {
             duration,
             out_time: Timestamp::ZERO,
             cancel_requested: false,
+            stage: None,
             process: ExportProcessKind::Single(process),
         }
     }
@@ -167,7 +169,27 @@ impl ExportJob {
             duration,
             out_time: Timestamp::ZERO,
             cancel_requested: false,
+            stage: None,
             process: ExportProcessKind::Multi(process),
+        }
+    }
+
+    /// Records the latest multi-segment stage for logging.
+    pub(crate) fn set_stage(&mut self, stage: ExportStage) {
+        self.stage = Some(stage);
+    }
+
+    /// Returns a short stage label for diagnostics.
+    pub(crate) fn stage_label(&self) -> String {
+        match self.stage {
+            Some(ExportStage::Cutting { index, total }) => {
+                format!("cutting {}/{total}", index + 1)
+            }
+            Some(ExportStage::Concatenating) => "concatenating".to_owned(),
+            None => match self.process {
+                ExportProcessKind::Single(_) => "single".to_owned(),
+                ExportProcessKind::Multi(_) => "starting".to_owned(),
+            },
         }
     }
 

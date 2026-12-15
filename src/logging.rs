@@ -4,12 +4,35 @@
 //! `log` macros, which keeps tests and future non-GUI front ends in control of
 //! where log output goes.
 
+use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use env_logger::Env;
+
+/// Maximum number of log lines kept in memory for the diagnostics window.
+const SESSION_LOG_LIMIT: usize = 500;
+
+static SESSION_LOG: LazyLock<Mutex<SessionLog>> =
+    LazyLock::new(|| Mutex::new(SessionLog::default()));
+
+/// Recent lines written during the current run.
+#[derive(Default)]
+struct SessionLog {
+    lines: VecDeque<String>,
+}
+
+impl SessionLog {
+    fn push(&mut self, line: String) {
+        while self.lines.len() >= SESSION_LOG_LIMIT {
+            self.lines.pop_front();
+        }
+        self.lines.push_back(line);
+    }
+}
 
 /// Installs the global logger.
 ///
@@ -20,34 +43,64 @@ use env_logger::Env;
 pub fn init() -> Result<(), log::SetLoggerError> {
     let mut builder =
         env_logger::Builder::from_env(Env::default().default_filter_or("warn,rossresscut=info"));
-    if let Some(file) = open_log_file() {
-        builder.target(env_logger::Target::Pipe(Box::new(Tee { file })));
-    }
+    builder.target(env_logger::Target::Pipe(Box::new(Tee {
+        file: open_log_file(),
+    })));
     builder.try_init()
 }
 
-/// Writes to stderr and to the per-session log file at once.
+/// Returns the log lines captured during the current run, oldest first.
+pub fn session_log() -> Vec<String> {
+    match SESSION_LOG.lock() {
+        Ok(session) => session.lines.iter().cloned().collect(),
+        Err(poisoned) => poisoned.into_inner().lines.iter().cloned().collect(),
+    }
+}
+
+/// Writes to stderr, the daily log file, and the in-memory session tail.
 ///
 /// The release build is a GUI subsystem binary with no console, so stderr is
-/// invisible there; the file is what makes a bug report possible.
+/// invisible there; the file is what makes a bug report possible, and the
+/// memory tail feeds the diagnostics window without reading the file back.
 struct Tee {
-    file: std::fs::File,
+    file: Option<std::fs::File>,
 }
 
 impl Write for Tee {
     fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
         let _ = std::io::stderr().write_all(buffer);
-        self.file.write_all(buffer)?;
+        record_session(buffer);
+        if let Some(file) = &mut self.file {
+            file.write_all(buffer)?;
+        }
         Ok(buffer.len())
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
         let _ = std::io::stderr().flush();
-        self.file.flush()
+        if let Some(file) = &mut self.file {
+            file.flush()?;
+        }
+        Ok(())
     }
 }
 
-/// Opens the log file, truncating the previous session.
+/// Records complete lines from one log write in the session tail.
+fn record_session(buffer: &[u8]) {
+    let text = String::from_utf8_lossy(buffer);
+    let mut session = match SESSION_LOG.lock() {
+        Ok(session) => session,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        session.push(line.to_owned());
+    }
+}
+
+/// Opens today's log file, appending to earlier runs from the same day.
 fn open_log_file() -> Option<std::fs::File> {
     let path = log_file_path()?;
     if let Some(parent) = path.parent() {
@@ -55,15 +108,24 @@ fn open_log_file() -> Option<std::fs::File> {
     }
     std::fs::OpenOptions::new()
         .create(true)
-        .write(true)
-        .truncate(true)
+        .append(true)
         .open(path)
         .ok()
 }
 
-/// Path of the log file next to the crash report.
+/// Path of today's log file next to the crash report.
 pub fn log_file_path() -> Option<PathBuf> {
-    state_directory().map(|directory| directory.join("rossresscut.log"))
+    log_file_path_at(SystemTime::now())
+}
+
+fn log_file_path_at(time: SystemTime) -> Option<PathBuf> {
+    state_directory().map(|directory| directory.join(log_file_name(time)))
+}
+
+/// Builds the daily log file name from the UTC date.
+fn log_file_name(time: SystemTime) -> String {
+    let (year, month, day, _) = utc_parts(time);
+    format!("rossresscut-{year:04}-{month:02}-{day:02}.log")
 }
 
 /// Records unhandled panics in `crash.log` under the user state directory.
@@ -127,11 +189,8 @@ fn state_directory() -> Option<PathBuf> {
     }
 }
 
-/// Formats `time` as `YYYY-MM-DDTHH:MM:SSZ`.
-///
-/// A crash report needs a readable timestamp, and adding a date/time crate for
-/// one line is not worth it.
-fn format_utc(time: SystemTime) -> String {
+/// Returns the UTC date components and seconds since midnight.
+fn utc_parts(time: SystemTime) -> (i64, u32, u32, u64) {
     let seconds = time
         .duration_since(UNIX_EPOCH)
         .map(|elapsed| elapsed.as_secs())
@@ -139,6 +198,15 @@ fn format_utc(time: SystemTime) -> String {
     let days = i64::try_from(seconds / 86_400).unwrap_or(i64::MAX);
     let seconds_of_day = seconds % 86_400;
     let (year, month, day) = civil_from_days(days);
+    (year, month, day, seconds_of_day)
+}
+
+/// Formats `time` as `YYYY-MM-DDTHH:MM:SSZ`.
+///
+/// A crash report needs a readable timestamp, and adding a date/time crate for
+/// one line is not worth it.
+fn format_utc(time: SystemTime) -> String {
+    let (year, month, day, seconds_of_day) = utc_parts(time);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
         seconds_of_day / 3_600,
@@ -196,10 +264,53 @@ mod tests {
     }
 
     #[test]
+    fn names_log_files_by_utc_date() {
+        assert_eq!(log_file_name(UNIX_EPOCH), "rossresscut-1970-01-01.log");
+        assert_eq!(
+            log_file_name(UNIX_EPOCH + Duration::from_secs(1_709_164_800)),
+            "rossresscut-2024-02-29.log"
+        );
+    }
+
+    #[test]
+    fn records_complete_lines_in_the_session_tail() {
+        record_session(b"first line\nsecond line\n\n");
+
+        let lines = session_log();
+        assert!(lines.iter().any(|line| line == "first line"));
+        assert!(lines.iter().any(|line| line == "second line"));
+        assert!(!lines.iter().any(String::is_empty));
+    }
+
+    #[test]
+    fn keeps_only_the_newest_session_lines() {
+        let mut session = SessionLog::default();
+        for index in 0..(SESSION_LOG_LIMIT + 5) {
+            session.push(format!("line {index}"));
+        }
+
+        assert_eq!(session.lines.len(), SESSION_LOG_LIMIT);
+        assert_eq!(session.lines.front().map(String::as_str), Some("line 5"));
+        let last = format!("line {}", SESSION_LOG_LIMIT + 4);
+        assert_eq!(
+            session.lines.back().map(String::as_str),
+            Some(last.as_str())
+        );
+    }
+
+    #[test]
     fn crash_log_lives_under_the_state_directory() {
         let Some(path) = crash_log_path() else {
             return;
         };
         assert!(path.ends_with(Path::new("rossresscut").join("crash.log")));
+    }
+
+    #[test]
+    fn log_file_lives_under_the_state_directory() {
+        let Some(path) = log_file_path_at(UNIX_EPOCH) else {
+            return;
+        };
+        assert!(path.ends_with(Path::new("rossresscut").join("rossresscut-1970-01-01.log")));
     }
 }

@@ -28,9 +28,12 @@ Rossresscut @VERSION@ - Windows x86_64 便携包（精简版）
 日志与崩溃
 ----------
 
-程序是 GUI 子系统，双击运行时没有控制台，日志不会显示。每次运行的日志写入：
+程序是 GUI 子系统，双击运行时没有控制台。日志按 UTC 日期写入：
 
-    %LOCALAPPDATA%\rossresscut\rossresscut.log
+    %LOCALAPPDATA%\rossresscut\rossresscut-YYYY-MM-DD.log
+
+同一天多次运行会追加到同一文件。程序内「工具 -> 日志与诊断」可查看本次运行的日志、日志文件
+与崩溃日志的位置，并可复制最近错误与诊断摘要。
 
 - 启动阶段失败会弹一个原生错误对话框，不会静默退出。
 - 未捕获的 panic 会追加到 %LOCALAPPDATA%\rossresscut\crash.log，包含版本号、
@@ -41,7 +44,7 @@ Rossresscut @VERSION@ - Windows x86_64 便携包（精简版）
 
 1. 双击后没有任何反应、也没有任何报错？
 
-   检查 rossresscut.log 与 crash.log。wgpu 的 D3D12 后端会从 PATH 里加载
+   检查当天的 rossresscut-YYYY-MM-DD.log 与 crash.log。wgpu 的 D3D12 后端会从 PATH 里加载
    dxcompiler.dll；如果 PATH 里有旧版 Windows SDK 的 bin 目录，初始化会失败，
    日志表现为：
 

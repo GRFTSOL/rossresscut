@@ -28,7 +28,11 @@ ffmpeg.exe / ffprobe.exe 放在 exe 同目录时优先使用，否则从 PATH �
 日志与崩溃
 ----------
 
-程序是 GUI 子系统，双击运行时没有控制台，日志不会显示。需要日志时从终端启动：
+程序是 GUI 子系统，双击运行时没有控制台。日志按 UTC 日期写入
+%LOCALAPPDATA%\rossresscut\rossresscut-YYYY-MM-DD.log，同一天多次运行会追加到同一文件。
+
+程序内「工具 -> 日志与诊断」可查看本次运行的日志、日志文件与崩溃日志的位置，并可复制最近
+错误与诊断摘要。需要更详细的终端输出时也可以从终端启动：
 
     cmd:         set RUST_LOG=info  然后  rossresscut.exe <媒体文件>
     PowerShell:  $env:RUST_LOG="info"; .\rossresscut.exe <媒体文件>

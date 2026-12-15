@@ -322,6 +322,14 @@ impl RossresscutApp {
                         self.run_shortcut(ui.ctx(), ShortcutAction::ShowLastCommand);
                         ui.close();
                     }
+                    if ui
+                        .button(strings.logs_and_diagnostics.as_str())
+                        .on_hover_text(strings.logs_and_diagnostics.as_str())
+                        .clicked()
+                    {
+                        self.log_window_open = true;
+                        ui.close();
+                    }
                     ui.separator();
                     let settings_tooltip = self
                         .shortcut_tooltip(strings.settings.as_str(), ShortcutAction::OpenSettings);

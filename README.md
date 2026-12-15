@@ -99,9 +99,13 @@ Default shortcuts and the full settings layout are in
 
 ## Logs
 
-A release build has no console. Every session writes `rossresscut.log`; panic reports go to
-`crash.log`. Both live under `%LOCALAPPDATA%\rossresscut\` on Windows or
-`$XDG_STATE_HOME/rossresscut/` (`~/.local/state` otherwise). The log is overwritten on start.
+A release build has no console. Logs are written per UTC date to
+`rossresscut-<YYYY-MM-DD>.log` under `%LOCALAPPDATA%\rossresscut\` on Windows or
+`$XDG_STATE_HOME/rossresscut/` (`~/.local/state` otherwise); runs on the same day append to the
+same file. Panic reports go to `crash.log` in the same directory.
+
+The current run's log, the log and crash log paths, and copyable recent-error / diagnostic
+summaries are available under **Tools > Logs and diagnostics**.
 
 ## Limitations
 

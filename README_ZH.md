@@ -91,9 +91,12 @@ smart_cut = false
 
 ## 日志
 
-发布版没有控制台。每次运行写入 `rossresscut.log`，panic 记录写入 `crash.log`，都在 Windows 的
+发布版没有控制台。日志按 UTC 日期写入 `rossresscut-<YYYY-MM-DD>.log`，位于 Windows 的
 `%LOCALAPPDATA%\rossresscut\` 或其他平台的 `$XDG_STATE_HOME/rossresscut/`（通常
-`~/.local/state`）。日志只保留当前会话，启动时覆盖。
+`~/.local/state`）；同一天多次运行会追加到同一文件。panic 记录写入同目录的 `crash.log`。
+
+当前运行的日志、日志文件与崩溃日志位置、可复制的最近错误与诊断摘要位于
+**工具 > 日志与诊断**。
 
 ## 已知限制
 

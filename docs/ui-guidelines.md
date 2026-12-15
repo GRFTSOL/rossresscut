@@ -181,6 +181,8 @@ The UI is not allowed to modify domain state directly.
   the current session in newest-first order, annotated with their purpose (export /
   scene detection / waveform / subtitle / merge / probe, etc.); preview decoding is not
   counted. The content can be copied, not executed directly.
+- The Tools menu also provides "Logs and diagnostics": it shows the current run's log tail,
+  the daily log file and crash log paths, and copyable recent-error / diagnostic summaries.
 - The export button reads "Export…"; clicking it opens the export panel; the output
   directory can be the source file's directory or a specified directory.
 - The export button is in the bottom-right corner of the main window and is not placed

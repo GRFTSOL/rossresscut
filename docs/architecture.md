@@ -406,7 +406,7 @@ src/
 ├── main.rs                    binary entry point: logging initialization, window startup, error exit
 ├── lib.rs                     library root: exports the layer modules
 ├── error.rs                   application error type (context + source chain)
-├── logging.rs                 process-level logging initialization
+├── logging.rs                 process-level logging: daily log file and in-memory session tail
 ├── application/
 │   ├── mod.rs                 Application state, OpenState, query and export entry points
 │   ├── media.rs               opening media, FFprobe polling, background keyframe indexing
@@ -466,6 +466,7 @@ src/
     ├── fonts.rs               font discovery and font picker
     ├── dialogs.rs             XDG portal file/directory selection and close confirmation
     ├── diagnostics.rs         test diagnostics driver (preview size, autoplay, etc.)
+    ├── log_window.rs          current-run log viewer, log paths and diagnostic summary
     ├── icons.rs               Nerd Font icon glyph constants
     └── i18n.rs                language enum, strongly typed strings, and embedded resources
 ```

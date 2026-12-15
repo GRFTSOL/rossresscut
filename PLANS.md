@@ -16,16 +16,16 @@ records are in [`docs/history/completed-phases.md`](docs/history/completed-phase
 
 ## Priority list
 
-| Priority | Item | Goal / boundary |
-| --- | --- | --- |
-| P0 | Export logging and diagnostic window | Record export start, validation errors, failures and cancellations with output path, stage, exit status and FFmpeg stderr. Keep an in-memory log tail for a UI window with copy-error, copy-diagnostics, and log / crash path display. Export failures must be visible in the log. |
-| P0 | Output overwrite protection and cleanup | Never overwrite an existing output silently. Show the conflict and require an explicit choice. On cancel or failure remove only an incomplete output created by this job; never touch pre-existing files or the source file. |
-| P1 | Export preflight summary | Before export show enabled segment count, requested total duration, non-keyframe start rollback against the keyframe index, whether smart cut will re-encode, overlapping repeated duration, and output conflict status. |
-| P1 | Centralized dependency diagnostics | Check FFmpeg / FFprobe availability and versions plus libmpv preview status asynchronously; report log and crash paths; when a tool is missing, explain where it is looked up (`PATH` or next to the executable). |
-| P1 | Project source relocation | Make rebind the primary action when a project source is missing, keep segments and chapters, and validate basic file metadata before accepting a replacement. |
-| P2 | Overlap and order visibility | Mark overlapping segments and repeated duration in the export summary or segment list without changing the Timeline EDL semantics. |
-| P2 | Automatic cut preview | Before applying scene or silence cuts, preview candidate segments on the timeline and offer replace or append. Existing checkpoint undo remains. |
-| P2 | Test and documentation sync | Document runtime-generated H.265 / VFR / B-frame fixtures, keep fixture docs aligned with tests, and consider a routine Windows smoke job. |
+| Priority | Status | Item | Goal / boundary |
+| --- | --- | --- | --- |
+| P0 | Completed | Export logging and diagnostic window | Record export start, validation errors, failures and cancellations with output path, stage, exit status and FFmpeg stderr. Keep an in-memory log tail for a UI window with copy-error, copy-diagnostics, and log / crash path display. Export failures must be visible in the log. |
+| P0 | Pending | Output overwrite protection and cleanup | Never overwrite an existing output silently. Show the conflict and require an explicit choice. On cancel or failure remove only an incomplete output created by this job; never touch pre-existing files or the source file. |
+| P1 | Pending | Export preflight summary | Before export show enabled segment count, requested total duration, non-keyframe start rollback against the keyframe index, whether smart cut will re-encode, overlapping repeated duration, and output conflict status. |
+| P1 | Pending | Centralized dependency diagnostics | Check FFmpeg / FFprobe availability and versions plus libmpv preview status asynchronously; report log and crash paths; when a tool is missing, explain where it is looked up (`PATH` or next to the executable). |
+| P1 | Pending | Project source relocation | Make rebind the primary action when a project source is missing, keep segments and chapters, and validate basic file metadata before accepting a replacement. |
+| P2 | Pending | Overlap and order visibility | Mark overlapping segments and repeated duration in the export summary or segment list without changing the Timeline EDL semantics. |
+| P2 | Pending | Automatic cut preview | Before applying scene or silence cuts, preview candidate segments on the timeline and offer replace or append. Existing checkpoint undo remains. |
+| P2 | Pending | Test and documentation sync | Document runtime-generated H.265 / VFR / B-frame fixtures, keep fixture docs aligned with tests, and consider a routine Windows smoke job. |
 
 ## Backlog
 

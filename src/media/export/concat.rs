@@ -581,8 +581,8 @@ impl MultiExport {
             }
             Some(ExportEvent::Finished { stderr, ended }) => {
                 let exit = process.wait();
-                if !(ended && exit.map(|status| status.success()).unwrap_or(false)) {
-                    return StagePoll::Event(self.fail(failure(stderr)));
+                if !(ended && matches!(&exit, Ok(status) if status.success())) {
+                    return StagePoll::Event(self.fail(failure(stderr, ended, exit)));
                 }
                 self.completed_duration = self
                     .completed_duration
@@ -649,9 +649,9 @@ impl MultiExport {
             Some(ExportEvent::Finished { stderr, ended }) => {
                 let exit = process.wait();
                 self.stage = Some(Stage::Done);
-                let succeeded = ended && exit.map(|status| status.success()).unwrap_or(false);
+                let succeeded = ended && matches!(&exit, Ok(status) if status.success());
                 StagePoll::Event(MultiExportEvent::Finished {
-                    error: (!succeeded).then(|| failure(stderr)),
+                    error: (!succeeded).then(|| failure(stderr, ended, exit)),
                 })
             }
         }
@@ -1028,12 +1028,17 @@ pub(super) fn concat_line(path: &Path) -> String {
     format!("file '{text}'")
 }
 
-fn failure(stderr: String) -> String {
+fn failure(stderr: String, ended: bool, exit: io::Result<std::process::ExitStatus>) -> String {
     let details = stderr.trim();
+    let message = match exit {
+        Ok(status) if ended => format!("ffmpeg exited with {status}"),
+        Ok(status) => format!("ffmpeg exited with {status} (progress stream ended early)"),
+        Err(error) => format!("could not wait for ffmpeg: {error}"),
+    };
     if details.is_empty() {
-        "ffmpeg exited with an error".to_owned()
+        message
     } else {
-        details.to_owned()
+        format!("{message}: {details}")
     }
 }
 

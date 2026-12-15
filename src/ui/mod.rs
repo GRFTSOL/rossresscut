@@ -17,6 +17,7 @@ mod dialogs;
 mod fonts;
 mod i18n;
 mod icons;
+mod log_window;
 mod menu;
 mod panels;
 mod preview;
@@ -115,6 +116,7 @@ pub struct RossresscutApp {
     export_error: Option<String>,
     export_panel_open: bool,
     ffmpeg_command_open: bool,
+    log_window_open: bool,
     random_dialog_open: bool,
     random_count: usize,
     settings: UiSettings,
@@ -389,6 +391,7 @@ impl eframe::App for RossresscutApp {
         self.drop_window(ui.ctx());
         self.export_panel(ui.ctx());
         self.ffmpeg_command_window(ui.ctx());
+        self.log_window(ui.ctx());
         self.about_window(ui.ctx());
     }
 
