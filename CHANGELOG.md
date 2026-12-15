@@ -3,6 +3,21 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
+## 0.4.6
+
+### Added
+
+- Dropping an `.rrc` project file (or passing it on the command line) opens the project
+  instead of probing it as media.
+
+### Fixed
+
+- Smart cut no longer re-encodes keyframe-aligned segments: the seek landing probe reads the
+  stream time base from FFmpeg's `framecrc` output instead of a 1 ms Matroska timestamp, and
+  copied segments tolerate the presentation delay of B-frame reordering.
+- Export errors number segments from 1 and refer to "exported segment", matching the segment
+  list in the UI.
+
 ## 0.4.5
 
 ### Fixed
