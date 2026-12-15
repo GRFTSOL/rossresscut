@@ -3,6 +3,22 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
+## 0.5.0
+
+### Added
+
+- Export logging and diagnostics: export start, validation rejection, completion, failure and
+  cancellation are written to the log with the final output path, stage, exit status and FFmpeg
+  stderr. The Tools menu has a "Logs and diagnostics" window showing the current run's log tail,
+  the daily log file and crash log paths, with copy actions for the latest error and diagnostic
+  summary.
+- Daily log files named `rossresscut-YYYY-MM-DD.log`; runs on the same UTC day append to the same
+  file.
+- Export output protection: an existing output is rejected unless the user explicitly chooses
+  "Overwrite and export". Exports are written to a temporary file next to the target and moved
+  into place only after success; cancellation and failure remove only that incomplete temporary
+  file and leave existing files and the source untouched.
+
 ## 0.4.6
 
 ### Added
