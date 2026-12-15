@@ -26,7 +26,7 @@ Phase 4's single-Segment export does not depend on order, but Phase 5's multi-Se
 - Existing tests cover create, modify, sort, enable-disable, and delete, but not order, overlap, or export.
 - `ExportJob.segments` in `AGENTS.md` is a list with no separate output order field.
 - `GOALS.md` requires single-Segment / multi-Segment export, Segment sorting, and enable-disable.
-- `PLANS.md`: Phase 4 is single-segment export; Phase 5 is multi-segment merge.
+- `docs/history/initial-dev-plan.md`: Phase 4 is single-segment export; Phase 5 is multi-segment merge.
 - In the LosslessCut reference implementation:
   - Segments have a stable `segId`;
   - the list can be reordered by dragging, and list order is output order;

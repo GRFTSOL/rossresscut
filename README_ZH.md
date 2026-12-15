@@ -122,7 +122,8 @@ smart_cut = false
 | 发布流程 | [`RELEASING_ZH.md`](RELEASING_ZH.md) |
 | 变更记录 | [`CHANGELOG_ZH.md`](CHANGELOG_ZH.md) |
 | 产品目标 | [`GOALS_ZH.md`](GOALS_ZH.md) |
-| 阶段与当前工作 | [`PLANS_ZH.md`](PLANS_ZH.md) |
+| 后续开发计划与待办 | [`PLANS_ZH.md`](PLANS_ZH.md) |
+| 初始开发计划（归档） | [`docs/history/initial-dev-plan_ZH.md`](docs/history/initial-dev-plan_ZH.md) |
 | Agent 硬约束 | [`AGENTS_ZH.md`](AGENTS_ZH.md) |
 | 架构决策 | [`docs/decisions/`](docs/decisions/) |
 

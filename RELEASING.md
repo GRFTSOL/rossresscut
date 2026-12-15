@@ -13,8 +13,8 @@ git status --short
   example `dist/`).
 - Confirm the version in `Cargo.toml` matches `pkgver` in `packaging/PKGBUILD`;
   `scripts/package-linux.sh` checks this and exits when they differ.
-- Update the completed items for the current phase in `PLANS.md`, and record known
-  limitations.
+- Update `PLANS.md` (moving finished items to `docs/history/completed-phases.md` when
+  appropriate), and record known limitations.
 - Run the GPU regression on a real Linux machine with Vulkan + DMA-BUF (the CI
   runner has no DRM render node, so it cannot cover this):
 

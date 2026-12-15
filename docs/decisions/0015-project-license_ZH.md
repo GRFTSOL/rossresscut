@@ -87,7 +87,7 @@ Accepted
 
 - `LICENSE` 使用 GPLv3 全文。
 - `Cargo.toml`、`packaging/PKGBUILD`、`README.md`、`ATTRIBUTION.md`、
-  `RELEASING.md` 与 `PLANS.md` 的许可证说明已同步。
+  `RELEASING.md` 与 `docs/history/initial-dev-plan.md` 的许可证说明已同步。
 - pacman 包同时安装 `LICENSE` 与 `ATTRIBUTION.md`。
 
 ## 未解决问题

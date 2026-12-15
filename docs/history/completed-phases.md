@@ -1,7 +1,7 @@
 # Completed phases
 
 This file archives the task lists, implementation records, verification records, and known limitations for Phase 0–7.
-The current plan and unfinished tasks are in `PLANS.md`; architecture decisions are in `docs/decisions/`.
+The current plan and unfinished tasks are in `PLANS.md`, the initial plan is archived in `docs/history/initial-dev-plan.md`; architecture decisions are in `docs/decisions/`.
 
 ---
 

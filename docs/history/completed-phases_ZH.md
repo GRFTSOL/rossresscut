@@ -1,7 +1,7 @@
 # 已完成阶段记录
 
 本文件归档 Phase 0–7 的任务清单、实现记录、验证记录与已知限制。
-当前计划与未完成任务见 `PLANS.md`；架构决策见 `docs/decisions/`。
+当前计划与未完成任务见 `PLANS.md`，初始计划归档在 `docs/history/initial-dev-plan.md`；架构决策见 `docs/decisions/`。
 
 ---
 

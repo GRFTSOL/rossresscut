@@ -26,7 +26,7 @@ Phase 4 的单 Segment 导出不依赖顺序，但 Phase 5 的多 Segment 合并
 - 现有测试覆盖创建、修改、排序、启停、删除，但不覆盖顺序、重叠或导出。
 - `AGENTS.md` 的 `ExportJob.segments` 是一个列表，没有单独的输出顺序字段。
 - `GOALS.md` 要求单 Segment / 多 Segment 导出、Segment 排序、启停。
-- `PLANS.md`：Phase 4 单段导出；Phase 5 多段合并。
+- `docs/history/initial-dev-plan.md`：Phase 4 单段导出；Phase 5 多段合并。
 - LosslessCut 的参考实现中：
   - Segment 有稳定 `segId`；
   - 列表可拖拽重排，列表顺序就是输出顺序；

@@ -146,7 +146,8 @@ let first = segments.first().unwrap();
 
 - `AGENTS.md`：入口与不可违背的硬约束。
 - `GOALS.md`：产品目标与非目标。
-- `PLANS.md`：阶段划分与当前任务。
+- `PLANS.md`：后续开发计划与待办。
+- `docs/history/initial-dev-plan.md`：初始开发计划归档（Phase 0–8）。
 - `docs/history/completed-phases.md`：已完成阶段的任务、验证记录与已知限制。
 - `CHANGELOG.md`：每个版本的主要变更。
 - `CONTRIBUTING.md`：贡献流程。

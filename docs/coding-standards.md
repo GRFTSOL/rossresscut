@@ -161,7 +161,8 @@ observed:
 
 - `AGENTS.md`: entry points and inviolable hard constraints.
 - `GOALS.md`: product goals and non-goals.
-- `PLANS.md`: phase breakdown and current tasks.
+- `PLANS.md`: current development plan and backlog.
+- `docs/history/initial-dev-plan.md`: archived initial development plan (Phase 0–8).
 - `docs/history/completed-phases.md`: tasks, verification records and known limitations of
   completed phases.
 - `CHANGELOG.md`: notable changes per release.

@@ -13,7 +13,7 @@ here, this file wins.
 | Content | Document |
 | --- | --- |
 | Product goals and non-goals | `GOALS.md` |
-| Phase breakdown and current tasks | `PLANS.md` |
+| Current development plan and backlog | `PLANS.md` |
 | Contribution process | `CONTRIBUTING.md` |
 | Release process | `RELEASING.md` |
 | Layering, data flow, module boundaries | `docs/architecture.md` |
@@ -29,6 +29,7 @@ here, this file wins.
 | Open questions | `docs/open-questions.md` |
 | Architecture decisions / investigation records | `docs/decisions/`, `docs/investigations/` |
 | Completed phase records | `docs/history/` |
+| Archived initial development plan (Phase 0–8) | `docs/history/initial-dev-plan.md` |
 
 ## Hard constraints
 

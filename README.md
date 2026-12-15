@@ -132,7 +132,8 @@ with GPLv3. The full list, including the bundled font, is in [`ATTRIBUTION.md`](
 | Release process | [`RELEASING.md`](RELEASING.md) |
 | Changelog | [`CHANGELOG.md`](CHANGELOG.md) |
 | Product goals | [`GOALS.md`](GOALS.md) |
-| Phases and current work | [`PLANS.md`](PLANS.md) |
+| Development plan and backlog | [`PLANS.md`](PLANS.md) |
+| Initial development plan (archive) | [`docs/history/initial-dev-plan.md`](docs/history/initial-dev-plan.md) |
 | Hard constraints for agents | [`AGENTS.md`](AGENTS.md) |
 | Architecture decisions | [`docs/decisions/`](docs/decisions/) |
 

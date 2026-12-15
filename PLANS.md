@@ -1,83 +1,70 @@
 # Development Plan
 
-## Current Phase
+This is the working plan for work after Phase 8. The original Phase 0–8 plan is archived in
+[`docs/history/initial-dev-plan.md`](docs/history/initial-dev-plan.md); per-phase verification
+records are in [`docs/history/completed-phases.md`](docs/history/completed-phases.md).
 
-**Phases 0–8 are all complete.**
+## Scope and constraints
 
-- The wrap-up records for the release phase (Phase 8) are below; since v0.4.2 the Linux pacman
-  package is built by GitHub Actions on `v*` tags and attached to the Release of the same name;
-  since v0.4.3 the Windows portable package is built there too.
-- Detailed implementation and verification records are archived in
-  `docs/history/completed-phases.md`.
-- Later work is feature polishing and bug fixing, no longer numbered by Phase; an ADR is still
-  written when there is a real trade-off.
-- Open issues are recorded in `docs/open-questions.md`.
+- Personal self-use / learning project; issues, discussions, the wiki and pull requests stay
+  closed. There is no support commitment.
+- Release scope stays the Windows 10/11 x64 portable / lite zips and the Arch Linux pacman
+  package. Installers and additional distribution channels are out of scope.
+- Work continues as small feature changes and bug fixes without Phase numbering. Real tradeoffs
+  still require an ADR.
+- Follow the hard constraints in `AGENTS.md`; behavior changes update `CHANGELOG.md`.
 
-## Completed Phase Summary
+## Priority list
 
-| Phase | Result | Key constraint / decision |
+| Priority | Item | Goal / boundary |
 | --- | --- | --- |
-| Phase 0 | Project foundation | Rust + egui; `unsafe_code = "forbid"` |
-| Phase 1 | Media analysis | FFprobe JSON boundary; integer time types |
-| Phase 2 | Media preview | libmpv main path (ADR 0010); external FFmpeg fallback |
-| Phase 3 | Timeline | ordered EDL, stable `SegmentId`, overlap allowed (ADR 0008) |
-| Phase 4 | Playback pipeline and lossless export | 4A measurement; 4B/4C mpv preview; 4D single-segment stream copy |
-| Phase 5 | Multi-segment merging | temporary parts + concat demuxer; order comes only from the Timeline |
-| Phase 6 | Waveform | external FFmpeg decodes the peak; drawn as the timeline background (ADR 0011) |
-| Phase 7 | Advanced features | project files (ADR 0012), batch / merge, subtitle / stream selection, smart cut (ADR 0013/0014) |
+| P0 | Export logging and diagnostic window | Record export start, validation errors, failures and cancellations with output path, stage, exit status and FFmpeg stderr. Keep an in-memory log tail for a UI window with copy-error, copy-diagnostics, and log / crash path display. Export failures must be visible in the log. |
+| P0 | Output overwrite protection and cleanup | Never overwrite an existing output silently. Show the conflict and require an explicit choice. On cancel or failure remove only an incomplete output created by this job; never touch pre-existing files or the source file. |
+| P1 | Export preflight summary | Before export show enabled segment count, requested total duration, non-keyframe start rollback against the keyframe index, whether smart cut will re-encode, overlapping repeated duration, and output conflict status. |
+| P1 | Centralized dependency diagnostics | Check FFmpeg / FFprobe availability and versions plus libmpv preview status asynchronously; report log and crash paths; when a tool is missing, explain where it is looked up (`PATH` or next to the executable). |
+| P1 | Project source relocation | Make rebind the primary action when a project source is missing, keep segments and chapters, and validate basic file metadata before accepting a replacement. |
+| P2 | Overlap and order visibility | Mark overlapping segments and repeated duration in the export summary or segment list without changing the Timeline EDL semantics. |
+| P2 | Automatic cut preview | Before applying scene or silence cuts, preview candidate segments on the timeline and offer replace or append. Existing checkpoint undo remains. |
+| P2 | Test and documentation sync | Document runtime-generated H.265 / VFR / B-frame fixtures, keep fixture docs aligned with tests, and consider a routine Windows smoke job. |
 
-Details such as the Phase 5 export semantics, the Phase 6 waveform design, and the Phase 7 known
-limitations are in `docs/history/completed-phases.md`.
+## Backlog
 
----
+### Subtitles (deferred)
 
-# Reference Implementation Research
+Current status: only the first text subtitle track is extracted to SRT, cropped and remuxed;
+graphic subtitles stay stream copy. Deferred items:
 
-LosslessCut is a reference implementation for product behavior, media semantics, and FFmpeg
-workflows, not an architecture or code template for this project.
+- Selecting and exporting multiple subtitle tracks; visibility of embedded subtitle streams.
+- Policy for PGS / DVD / DVB graphic subtitles and font / container compatibility.
+- Subtitle offset, character encoding, default and language stream metadata.
+- Centralizing subtitle export settings in the UI.
+- Verifying subtitle timing across multi-segment exports.
 
-- Research order: this project's code / ADRs → the official FFmpeg documentation → the
-  LosslessCut implementation and its issues / commits → experimental verification → designing
-  this project's implementation.
-- Focus: FFmpeg export parameters, `-ss` / `-to` / `-t`, stream copy, PTS/DTS/time base,
-  keyframe, smart cut, concat, audio/video sync, container compatibility, metadata, subtitles,
-  chapters.
-- LosslessCut is GPL-2.0: read, understand, and verify behavior only; do not copy source code
-  and do not do a line-by-line TypeScript → Rust translation.
-- Phase constraint: an ordinary lossless export only does stream copy; smart cut was implemented
-  in Phase 7C and is off by default, and its re-encode scope and notification requirements are
-  in ADR 0013 / 0014.
+### Batch (evaluate removal)
 
----
+Batch export is rarely used in day-to-day work. Batch compatibility checks, retries and preflight
+are not planned. If removal is confirmed, handle it as a separate change covering
+`src/application/batch.rs`, the batch UI and menu, the multi-file drop dialog's batch action,
+`tests/batch_export.rs`, and related documentation. Multi-file merge stays independent.
 
-# Phase 8: Release (Complete)
+### Automatic cuts
 
-- **Linux**: pacman package (`packaging/PKGBUILD`, `./scripts/package-linux.sh`) with the
-  desktop entry and icons, verified on Arch / Wayland; since v0.4.2 GitHub Actions builds it on
-  `v*` tags and attaches it to the same-named Release.
-- **Windows**: native MSVC build; `./scripts/package-windows.sh` produces the portable zip (exe
-  + `libmpv-2.dll` + FFmpeg + license + README) and a `.sha256`; since v0.4.3 GitHub Actions
-  builds and uploads it from `windows-latest`.
-- **License**: GPL-3.0-or-later (ADR 0015); `libmpv` (GPL-2.0-or-later) and `cpal`
-  (Apache-2.0) are compatible with GPLv3.
-- **Not yet done**: a Windows installer; on-device acceptance of the file dialogs, drag and
-  drop, and high DPI; the Windows package entering CI.
-- The per-item verification record is in `docs/history/completed-phases.md`.
+Scene detection and silence-based auto cut replace the whole Timeline and rely on undo for
+recovery. Candidate preview before applying is tracked under P2; new thresholds or a confidence
+model are added only if actual use requires them.
 
----
+## Explicitly not planned
 
-# Development Principles
+- Expanding release channels, installers or community support.
+- Batch preflight, compatibility tables or per-item retries while batch is under removal review.
+- Subtitle system work before it is scheduled from the backlog.
+- A browser / Web UI runtime or a full non-linear editor (see `GOALS.md`).
+- Timeline thumbnails (see `GOALS.md`).
 
-Only handle:
+## Workflow
 
-> The smallest next step in the current phase.
-
-Do not implement an entire Phase at once.
-
-On completing each stage:
-
-1. Update this file.
-2. Update the architecture document.
-3. Update the tests.
-4. Update the related ADRs.
-5. Confirm the exit criteria.
+- Handle the smallest next step; do not implement a whole feature set at once.
+- After completing a change: update the tests, affected docs and ADRs, `CHANGELOG.md`, and this
+  plan when priorities or status change.
+- Follow the Definition of done in `docs/development.md`; features, refactors, formatting and
+  dependency upgrades stay in separate changes.

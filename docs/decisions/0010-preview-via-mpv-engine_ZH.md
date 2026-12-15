@@ -358,7 +358,7 @@ tone map 到 SDR。
 - `AGENTS.md`：预览解码/音频边界、GPU 句柄传递范围、依赖与许可证条款。
 - `docs/architecture.md`：预览数据流。
 - `docs/media-model.md`：预览时间与编辑时间的边界（如需要）。
-- `PLANS.md`：Phase 4C 任务改为方案 F。
+- `docs/history/initial-dev-plan.md`：Phase 4C 任务改为方案 F。
 - `docs/open-questions.md`：OQ-3/4/5/6/7 标记为方案 D 历史项；
   OQ-10..13 作为方案 F 的待办（OQ-10 已于 2026-11-04 关闭）。
 
@@ -380,7 +380,7 @@ tone map 到 SDR。
    `docs/investigations/playback-pipeline.md`。
 
 删除时同步移除 `cpal` 依赖、`PreviewAudio`、`PreviewVideo` 及对应测试，
-并更新 `AGENTS.md`、`PLANS.md` 与 `docs/architecture.md`。
+并更新 `AGENTS.md`、`docs/history/initial-dev-plan.md` 与 `docs/architecture.md`。
 
 ## 未解决问题
 

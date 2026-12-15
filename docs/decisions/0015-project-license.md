@@ -96,7 +96,7 @@ Choose:
 
 - `LICENSE` uses the full GPLv3 text.
 - The license statements in `Cargo.toml`, `packaging/PKGBUILD`, `README.md`, `ATTRIBUTION.md`,
-  `RELEASING.md`, and `PLANS.md` have been synchronized.
+  `RELEASING.md`, and `docs/history/initial-dev-plan.md` have been synchronized.
 - The pacman package installs both `LICENSE` and `ATTRIBUTION.md`.
 
 ## Open questions

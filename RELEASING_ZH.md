@@ -12,7 +12,7 @@ git status --short
 - 工作区只允许出现明确说明的未跟踪产物（例如 `dist/`）。
 - 确认 `Cargo.toml` 的版本与 `packaging/PKGBUILD` 的 `pkgver` 一致；
   `scripts/package-linux.sh` 会检查并在不一致时退出。
-- 更新 `PLANS.md` 中当前 Phase 的完成项，记录已知限制。
+- 更新 `PLANS.md`（完成项按需移入 `docs/history/completed-phases.md`），并记录已知限制。
 - 在带 Vulkan + DMA-BUF 的 Linux 实机上运行 GPU 回归
   （CI runner 没有 DRM render node，不能覆盖）：
 

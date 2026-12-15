@@ -370,7 +370,7 @@ complete: media analysis, FFprobe, the timeline, and existing editing features a
 - `AGENTS.md`: preview decoding / audio boundaries, GPU handle passing scope, dependency and license clauses.
 - `docs/architecture.md`: preview data flow.
 - `docs/media-model.md`: the boundary between preview time and editing time (if needed).
-- `PLANS.md`: change the Phase 4C task to Option F.
+- `docs/history/initial-dev-plan.md`: change the Phase 4C task to Option F.
 - `docs/open-questions.md`: mark OQ-3/4/5/6/7 as Option D historical items;
   OQ-10..13 are the todos for Option F (OQ-10 was closed on 2026-11-04).
 
@@ -393,7 +393,7 @@ Therefore they cannot be deleted in Phase 4C. The preconditions for deletion are
    `docs/investigations/playback-pipeline.md`.
 
 When deleting, also remove the `cpal` dependency, `PreviewAudio`, `PreviewVideo`, and the
-corresponding tests, and update `AGENTS.md`, `PLANS.md`, and `docs/architecture.md`.
+corresponding tests, and update `AGENTS.md`, `docs/history/initial-dev-plan.md`, and `docs/architecture.md`.
 
 ## Open questions
 

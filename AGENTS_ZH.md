@@ -9,7 +9,7 @@
 | 内容 | 文档 |
 | --- | --- |
 | 产品目标与非目标 | `GOALS.md` |
-| 阶段划分与当前任务 | `PLANS.md` |
+| 后续开发计划与待办 | `PLANS.md` |
 | 贡献流程 | `CONTRIBUTING.md` |
 | 发布流程 | `RELEASING.md` |
 | 分层、数据流、模块边界 | `docs/architecture.md` |
@@ -25,6 +25,7 @@
 | 未解决问题 | `docs/open-questions.md` |
 | 架构决策 / 调查记录 | `docs/decisions/`、`docs/investigations/` |
 | 已完成阶段记录 | `docs/history/` |
+| 初始开发计划（Phase 0–8，已归档） | `docs/history/initial-dev-plan.md` |
 
 ## 硬约束
 
