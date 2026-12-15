@@ -313,6 +313,16 @@ Export must support:
 
 An export must not be marked successful before it has finished successfully.
 
+### Output overwrite protection
+
+- Check the final output path before starting FFmpeg. If it already exists and the caller has not
+  explicitly confirmed overwriting, reject the export and leave the file untouched.
+- Write to a unique temporary file in the same directory as the final output, preserving the
+  original extension, and move it over the final path only after FFmpeg finishes successfully.
+- On cancellation or failure, delete only the temporary output created by this job. Never touch a
+  pre-existing target or the source file. Cleanup failures are logged as warnings.
+- Logs and export status use the final output path, never the temporary name.
+
 ### Stream selection
 
 - Stream selection is optional pruning: when unspecified, all streams of the source file are kept

@@ -255,7 +255,14 @@ impl RossresscutApp {
     ///
     /// Shared by the panel button and the `Alt+E` shortcut so both paths use
     /// the same validation and error reporting. Returns whether a job started.
+    /// Existing outputs are never replaced through this entry point.
     pub(super) fn execute_export(&mut self) -> bool {
+        self.execute_export_with_overwrite(false)
+    }
+
+    /// Starts an export, replacing an existing output only when `overwrite_existing`
+    /// was explicitly confirmed by the user.
+    pub(super) fn execute_export_with_overwrite(&mut self, overwrite_existing: bool) -> bool {
         if self.application.export_status().is_running() {
             return false;
         }
@@ -282,6 +289,7 @@ impl RossresscutApp {
                 streams: self.current_stream_selection(),
                 smart_cut: self.settings.smart_cut,
                 smart_cut_bit_rate_kbps: self.settings.smart_cut_bit_rate_kbps,
+                overwrite_existing,
             },
         ) {
             Ok(()) => {
@@ -311,6 +319,7 @@ impl RossresscutApp {
             .iter()
             .any(|segment| segment.enabled());
         let can_export = output.is_some() && has_enabled_segment && !running;
+        let output_exists = output.as_ref().is_some_and(|path| path.exists());
         let confirm = self.dialog_enter(context, DialogWindow::Export);
 
         egui::Window::new(strings.export.as_str())
@@ -328,7 +337,15 @@ impl RossresscutApp {
                 let path_text = output
                     .as_ref()
                     .map_or_else(|| "-".to_owned(), |path| path.display().to_string());
-                ui.add(egui::Label::new(path_text).wrap().selectable(false));
+                ui.add(
+                    egui::Label::new(path_text.as_str())
+                        .wrap()
+                        .selectable(false),
+                );
+                if output_exists {
+                    let warning = fill(&strings.export_output_exists, &[&path_text]);
+                    ui.colored_label(ui.visuals().warn_fg_color, warning);
+                }
                 if let Some(error) = &self.export_error {
                     ui.colored_label(ui.visuals().error_fg_color, error);
                 }
@@ -338,6 +355,17 @@ impl RossresscutApp {
                         .clicked()
                         || (confirm && can_export);
                     if export_clicked && self.execute_export() {
+                        close_requested = true;
+                    }
+                    if output_exists
+                        && ui
+                            .add_enabled(
+                                can_export,
+                                egui::Button::new(strings.export_overwrite.as_str()),
+                            )
+                            .clicked()
+                        && self.execute_export_with_overwrite(true)
+                    {
                         close_requested = true;
                     }
                     if ui.button(strings.cancel.as_str()).clicked() {
@@ -1154,6 +1182,10 @@ pub(super) fn export_command_message(strings: &Strings, error: &ExportCommandErr
     match error {
         ExportCommandError::NoSegment => strings.export_no_segment.clone(),
         ExportCommandError::InvalidOutput => strings.export_invalid_output.clone(),
+        ExportCommandError::OutputExists(path) => fill(
+            &strings.export_output_exists,
+            &[&path.display().to_string()],
+        ),
         other => other.to_string(),
     }
 }

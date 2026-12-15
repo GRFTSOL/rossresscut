@@ -185,6 +185,9 @@ The UI is not allowed to modify domain state directly.
   the daily log file and crash log paths, and copyable recent-error / diagnostic summaries.
 - The export button reads "Export…"; clicking it opens the export panel; the output
   directory can be the source file's directory or a specified directory.
+- When the final output file already exists, the export panel shows a warning with the full
+  path and an explicit "Overwrite and export" action. The normal export button and `Alt+E`
+  never overwrite an existing file; they report the conflict instead.
 - The export button is in the bottom-right corner of the main window and is not placed
   in the File menu.
 - Cut point interaction: the first "Add cut point" sets the segment start; adding

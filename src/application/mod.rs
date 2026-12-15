@@ -41,7 +41,7 @@ pub use batch::{
     BatchItem, BatchItemStatus, BatchMerge, BatchRequest, BatchSegment, BatchSkipReason,
 };
 pub use export::{ExportCommandError, ExportStage, ExportStatus};
-use export::{ExportJob, JobEvent};
+use export::{ExportJob, JobEvent, temporary_output_path};
 #[cfg(feature = "mpv-preview")]
 use playback::{fit_within, preview_video_stream};
 pub use project::{PROJECT_EXTENSION, ProjectError};
@@ -191,6 +191,11 @@ pub struct ExportOptions {
     pub smart_cut: bool,
     /// Manual re-encode bit rate in kbps; `0` uses the automatic value.
     pub smart_cut_bit_rate_kbps: u32,
+    /// Whether an existing output file may be replaced.
+    ///
+    /// Defaults to `false`: the export is rejected before FFmpeg starts unless
+    /// the caller explicitly confirms the overwrite.
+    pub overwrite_existing: bool,
 }
 
 /// Returns whether `codec_name` is a text subtitle format FFmpeg can convert.
@@ -596,12 +601,6 @@ impl Application {
             .source()
             .map(Path::to_path_buf)
             .ok_or(ExportCommandError::NoMedia)?;
-        let subtitle = self.prepare_subtitles(options.subtitle_keep_partial);
-        let smart_cut = if options.smart_cut {
-            Some(self.smart_cut_context(options.streams.as_ref(), options.smart_cut_bit_rate_kbps)?)
-        } else {
-            None
-        };
 
         let segments: Vec<_> = self
             .timeline
@@ -614,6 +613,22 @@ impl Application {
             return Err(ExportCommandError::NoSegment);
         }
 
+        if output == source {
+            return Err(ExportCommandError::InvalidOutput);
+        }
+        if output.exists() && !options.overwrite_existing {
+            return Err(ExportCommandError::OutputExists(output));
+        }
+        let write_output =
+            temporary_output_path(&output).ok_or(ExportCommandError::InvalidOutput)?;
+
+        let subtitle = self.prepare_subtitles(options.subtitle_keep_partial);
+        let smart_cut = if options.smart_cut {
+            Some(self.smart_cut_context(options.streams.as_ref(), options.smart_cut_bit_rate_kbps)?)
+        } else {
+            None
+        };
+
         let chapter_hidden: Vec<bool> = segments
             .iter()
             .map(|segment| self.chapter_hidden(segment.id()))
@@ -625,7 +640,7 @@ impl Application {
         if segments.len() == 1 && smart_cut.is_none() && !options.chapters {
             let segment = segments[0];
             let request =
-                ExportRequest::new(source, segment.start(), segment.end(), output.clone())
+                ExportRequest::new(source, segment.start(), segment.end(), write_output.clone())
                     .ok_or(ExportCommandError::InvalidOutput)?
                     .with_title(options.title)
                     .with_subtitle(subtitle)
@@ -649,7 +664,13 @@ impl Application {
                 duration,
                 stage: None,
             };
-            self.export = Some(ExportJob::single(output, duration, process));
+            self.export = Some(ExportJob::single(
+                output,
+                write_output,
+                options.overwrite_existing,
+                duration,
+                process,
+            ));
             return Ok(());
         }
 
@@ -665,7 +686,7 @@ impl Application {
             .enumerate()
             .map(|(index, segment)| self.export_chapter_title(segment.id(), index))
             .collect();
-        let request = MultiExportRequest::new(source, export_segments, output.clone())
+        let request = MultiExportRequest::new(source, export_segments, write_output.clone())
             .ok_or(ExportCommandError::InvalidOutput)?
             .with_chapters(options.chapters)
             .with_chapter_hidden(chapter_hidden)
@@ -683,7 +704,13 @@ impl Application {
             duration,
             stage: None,
         };
-        self.export = Some(ExportJob::multi(output, duration, process));
+        self.export = Some(ExportJob::multi(
+            output,
+            write_output,
+            options.overwrite_existing,
+            duration,
+            process,
+        ));
         Ok(())
     }
 
@@ -754,12 +781,28 @@ impl Application {
                         progress = Some((job.output.clone(), out_time, duration, stage));
                     }
                     Some(JobEvent::Finished { error }) => {
-                        finished = Some((
-                            job.output.clone(),
-                            job.cancel_requested,
-                            job.stage_label(),
-                            error,
-                        ));
+                        let output = job.output.clone();
+                        let cancelled = job.cancel_requested;
+                        let stage = job.stage_label();
+                        let error = if cancelled {
+                            job.remove_write_output();
+                            error
+                        } else {
+                            match error {
+                                Some(message) => {
+                                    job.remove_write_output();
+                                    Some(message)
+                                }
+                                None => match job.finish() {
+                                    Ok(()) => None,
+                                    Err(message) => {
+                                        job.remove_write_output();
+                                        Some(message)
+                                    }
+                                },
+                            }
+                        };
+                        finished = Some((output, cancelled, stage, error));
                         break;
                     }
                 }

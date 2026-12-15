@@ -1,9 +1,12 @@
 //! Export job state, command errors, and the single/multi process wrapper.
 
+use std::ffi::OsString;
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::domain::media::{MediaFile, VideoStream};
 use crate::domain::time::{Duration, FrameRate, Timestamp};
@@ -84,6 +87,8 @@ pub enum ExportCommandError {
     AlreadyRunning,
     /// The output path is invalid or equals the source path.
     InvalidOutput,
+    /// The output path already exists and overwriting was not requested.
+    OutputExists(PathBuf),
     /// The FFmpeg process could not be started.
     Start(ExportError),
     /// A multi-segment export could not be started.
@@ -100,6 +105,9 @@ impl fmt::Display for ExportCommandError {
             Self::AlreadyRunning => formatter.write_str("an export is already running"),
             Self::InvalidOutput => {
                 formatter.write_str("the output path must differ from the source file")
+            }
+            Self::OutputExists(path) => {
+                write!(formatter, "output file already exists: {}", path.display())
             }
             Self::Start(error) => write!(formatter, "{error}"),
             Self::StartMulti(error) => write!(formatter, "{error}"),
@@ -121,6 +129,8 @@ impl std::error::Error for ExportCommandError {
 /// A running export and its progress bookkeeping.
 pub(crate) struct ExportJob {
     pub(crate) output: PathBuf,
+    write_output: PathBuf,
+    overwrite_existing: bool,
     pub(crate) duration: Duration,
     pub(crate) out_time: Timestamp,
     pub(crate) cancel_requested: bool,
@@ -151,9 +161,17 @@ pub(crate) enum JobEvent {
 
 impl ExportJob {
     /// Creates a job for one segment.
-    pub(crate) fn single(output: PathBuf, duration: Duration, process: ExportProcess) -> Self {
+    pub(crate) fn single(
+        output: PathBuf,
+        write_output: PathBuf,
+        overwrite_existing: bool,
+        duration: Duration,
+        process: ExportProcess,
+    ) -> Self {
         Self {
             output,
+            write_output,
+            overwrite_existing,
             duration,
             out_time: Timestamp::ZERO,
             cancel_requested: false,
@@ -163,15 +181,33 @@ impl ExportJob {
     }
 
     /// Creates a job for multiple segments.
-    pub(crate) fn multi(output: PathBuf, duration: Duration, process: MultiExport) -> Self {
+    pub(crate) fn multi(
+        output: PathBuf,
+        write_output: PathBuf,
+        overwrite_existing: bool,
+        duration: Duration,
+        process: MultiExport,
+    ) -> Self {
         Self {
             output,
+            write_output,
+            overwrite_existing,
             duration,
             out_time: Timestamp::ZERO,
             cancel_requested: false,
             stage: None,
             process: ExportProcessKind::Multi(process),
         }
+    }
+
+    /// Moves the completed temporary output into place.
+    pub(crate) fn finish(&self) -> Result<(), String> {
+        finalize_output(&self.write_output, &self.output, self.overwrite_existing)
+    }
+
+    /// Removes the temporary output written by this job.
+    pub(crate) fn remove_write_output(&self) {
+        remove_incomplete_output(&self.write_output);
     }
 
     /// Records the latest multi-segment stage for logging.
@@ -380,6 +416,68 @@ fn smart_cut_error(message: impl Into<String>) -> ExportCommandError {
     ExportCommandError::SmartCut(message.into())
 }
 
+/// Builds a unique path in the output directory for an in-progress export.
+///
+/// Writing next to the final file keeps the final rename on the same
+/// filesystem. The original extension is preserved so FFmpeg still recognises
+/// the container format from the temporary name.
+pub(super) fn temporary_output_path(output: &Path) -> Option<PathBuf> {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    let stem = output.file_stem()?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
+
+    let mut name = OsString::from(stem);
+    name.push(format!(
+        "-rossresscut-part-{}-{stamp}-{unique}",
+        std::process::id()
+    ));
+    if let Some(extension) = output.extension() {
+        name.push(".");
+        name.push(extension);
+    }
+    Some(output.with_file_name(name))
+}
+
+/// Moves the finished temporary file to its final path.
+///
+/// A non-overwrite export checks the final path again so a file that appeared
+/// while exporting is never replaced silently.
+fn finalize_output(
+    write_output: &Path,
+    output: &Path,
+    overwrite_existing: bool,
+) -> Result<(), String> {
+    if !overwrite_existing && output.exists() {
+        return Err(format!(
+            "refusing to overwrite an existing output: {}",
+            output.display()
+        ));
+    }
+    std::fs::rename(write_output, output).map_err(|error| {
+        format!(
+            "could not move the completed export to {}: {error}",
+            output.display()
+        )
+    })
+}
+
+/// Removes a temporary output, ignoring a file FFmpeg never created.
+fn remove_incomplete_output(path: &Path) {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => log::warn!(
+            "could not remove incomplete export {}: {error}",
+            path.display()
+        ),
+    }
+}
+
 fn single_error(stderr: String, ended: bool, exit: io::Result<ExitStatus>) -> Option<String> {
     match exit {
         Ok(status) if ended && status.success() => None,
@@ -442,5 +540,29 @@ mod tests {
     fn idle_status_has_no_progress() {
         assert_eq!(ExportStatus::Idle.progress(), None);
         assert!(!ExportStatus::Idle.is_running());
+    }
+
+    #[test]
+    fn temporary_output_stays_next_to_the_target_and_keeps_the_extension() {
+        let target = PathBuf::from("clips").join("movie.mp4");
+        let first = temporary_output_path(&target).expect("temporary path");
+        let second = temporary_output_path(&target).expect("temporary path");
+
+        assert_eq!(first.parent(), target.parent());
+        assert_eq!(first.extension().and_then(|ext| ext.to_str()), Some("mp4"));
+        let name = first
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("utf-8 file name");
+        assert!(name.starts_with("movie-rossresscut-part-"), "{name}");
+        assert_ne!(first, second);
+    }
+
+    #[test]
+    fn temporary_output_handles_missing_extension_and_rejects_unnamed_paths() {
+        let target = PathBuf::from("clips").join("movie");
+        let temporary = temporary_output_path(&target).expect("temporary path");
+        assert_eq!(temporary.extension(), None);
+        assert!(temporary_output_path(Path::new("..")).is_none());
     }
 }
