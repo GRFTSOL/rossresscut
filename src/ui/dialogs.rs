@@ -13,6 +13,13 @@ use super::RossresscutApp;
 use super::i18n::fill;
 use super::settings::config_directory;
 
+/// Returns whether `path` names a project file, ignoring extension case.
+fn is_project_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(PROJECT_EXTENSION))
+}
+
 impl RossresscutApp {
     pub(super) fn poll_file_dialog(&mut self) {
         let Some((purpose, receiver)) = self.file_dialog.take() else {
@@ -24,15 +31,11 @@ impl RossresscutApp {
                 self.reset_scrub();
                 self.segment_error = None;
                 match purpose {
-                    FileDialogPurpose::OpenMedia => {
-                        self.stream_selection = None;
-                        self.detach_project();
-                        match paths.len() {
-                            0 => {}
-                            1 => self.application.open_media(paths.remove(0)),
-                            _ => self.pending_drop = Some(paths),
-                        }
-                    }
+                    FileDialogPurpose::OpenMedia => match paths.len() {
+                        0 => {}
+                        1 => self.open_path(paths.remove(0)),
+                        _ => self.pending_drop = Some(paths),
+                    },
                     FileDialogPurpose::RebindSource => {
                         if let Some(path) = paths.into_iter().next() {
                             self.application.rebind_source(path);
@@ -243,40 +246,74 @@ impl RossresscutApp {
         };
 
         match receiver.try_recv() {
-            Ok(Some(path)) => {
-                let result = match mode {
-                    ProjectDialogMode::Open => self.application.load_project(&path),
-                    ProjectDialogMode::Save => self.application.save_project(&path),
-                };
-                if let Err(error) = result {
-                    let strings = self.strings();
-                    let template = match mode {
-                        ProjectDialogMode::Open => &strings.project_load_failed,
-                        ProjectDialogMode::Save => &strings.project_save_failed,
-                    };
-                    self.project_error = Some(fill(template, &[&error.to_string()]));
-                } else {
-                    self.project_error = None;
-                    self.project_file = Some(path.clone());
-                    if mode == ProjectDialogMode::Open {
-                        self.stream_selection = None;
-                        // The probe bumps the revision again; take the baseline
-                        // once the media is ready.
-                        self.awaiting_project_baseline = true;
-                    } else {
-                        self.saved_revision = self.application.timeline_revision();
-                    }
-                    self.reset_scrub();
-                    self.segment_error = None;
-                    self.sync_segment_inputs();
-                    self.last_autosave_revision = self.application.timeline_revision();
-                }
-            }
+            Ok(Some(path)) => match mode {
+                ProjectDialogMode::Open => self.open_project_file(path),
+                ProjectDialogMode::Save => self.save_project_file(path),
+            },
             Ok(None) => {}
             Err(TryRecvError::Empty) => self.project_dialog = Some((mode, receiver)),
             Err(TryRecvError::Disconnected) => {
                 log::warn!("project dialog thread stopped without a result");
                 self.dialog_error = Some(DialogError::Stopped);
+            }
+        }
+    }
+
+    /// Opens `path` as a project when it uses the project extension, otherwise
+    /// as a media file.
+    pub(super) fn open_path(&mut self, path: PathBuf) {
+        if is_project_path(&path) {
+            self.open_project_file(path);
+        } else {
+            self.open_media_file(path);
+        }
+    }
+
+    pub(super) fn open_media_file(&mut self, path: PathBuf) {
+        self.reset_scrub();
+        self.segment_error = None;
+        self.stream_selection = None;
+        self.detach_project();
+        self.application.open_media(path);
+    }
+
+    fn open_project_file(&mut self, path: PathBuf) {
+        match self.application.load_project(&path) {
+            Ok(()) => {
+                self.project_error = None;
+                self.project_file = Some(path);
+                self.stream_selection = None;
+                // The probe bumps the revision again; take the baseline
+                // once the media is ready.
+                self.awaiting_project_baseline = true;
+                self.reset_scrub();
+                self.segment_error = None;
+                self.sync_segment_inputs();
+                self.last_autosave_revision = self.application.timeline_revision();
+            }
+            Err(error) => {
+                let strings = self.strings();
+                self.project_error =
+                    Some(fill(&strings.project_load_failed, &[&error.to_string()]));
+            }
+        }
+    }
+
+    fn save_project_file(&mut self, path: PathBuf) {
+        match self.application.save_project(&path) {
+            Ok(()) => {
+                self.project_error = None;
+                self.project_file = Some(path);
+                self.saved_revision = self.application.timeline_revision();
+                self.reset_scrub();
+                self.segment_error = None;
+                self.sync_segment_inputs();
+                self.last_autosave_revision = self.application.timeline_revision();
+            }
+            Err(error) => {
+                let strings = self.strings();
+                self.project_error =
+                    Some(fill(&strings.project_save_failed, &[&error.to_string()]));
             }
         }
     }

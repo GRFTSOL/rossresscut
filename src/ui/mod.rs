@@ -225,7 +225,7 @@ impl RossresscutApp {
             .set_preview_backend(app.settings.preview_backend);
         match initial_paths.as_slice() {
             [] => {}
-            [path] => app.application.open_media(path.clone()),
+            [path] => app.open_path(path.clone()),
             files => app.pending_drop = Some(files.to_vec()),
         }
         app
@@ -291,11 +291,7 @@ impl RossresscutApp {
         log::info!("dropped {} file(s): {:?}", dropped.len(), dropped);
 
         if dropped.len() == 1 {
-            self.reset_scrub();
-            self.segment_error = None;
-            self.stream_selection = None;
-            self.detach_project();
-            self.application.open_media(dropped[0].clone());
+            self.open_path(dropped[0].clone());
         } else {
             self.pending_drop = Some(dropped);
         }
@@ -487,8 +483,84 @@ mod tests {
         let mut app = RossresscutApp::default();
 
         drop_and_wait(&mut app, &path);
+        assert!(app.project_file.is_none());
         app.application.close_media();
         drop_and_wait(&mut app, &path);
+    }
+
+    #[test]
+    fn a_dropped_project_opens_its_source_and_segments() {
+        let directory =
+            std::env::temp_dir().join(format!("rossresscut-drop-project-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("temp directory");
+        let project = directory.join("clip.RRC");
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("sample.mkv");
+
+        let mut original = Application::new();
+        original.open_media(source.clone());
+        wait_until_ready(&mut original);
+        let expected_segments = original.timeline().segments().len();
+        assert!(
+            expected_segments > 0,
+            "the fixture should provide chapter segments"
+        );
+        original.save_project(&project).expect("save project");
+
+        let mut app = RossresscutApp::default();
+        drop_and_wait(&mut app, &project);
+
+        assert_eq!(app.project_file.as_deref(), Some(project.as_path()));
+        assert!(app.project_error.is_none());
+        assert_eq!(
+            app.application.timeline().segments().len(),
+            expected_segments
+        );
+        assert_eq!(app.application.timeline().source(), Some(source.as_path()));
+        std::fs::remove_dir_all(&directory).ok();
+    }
+
+    #[test]
+    fn a_dropped_invalid_project_reports_an_error_without_opening_media() {
+        let directory =
+            std::env::temp_dir().join(format!("rossresscut-drop-broken-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("temp directory");
+        let project = directory.join("broken.rrc");
+        std::fs::write(
+            &project,
+            "version = 99\n[source]\npath = \"/media/clip.mp4\"\n[timeline]\nnext_id = 1\n",
+        )
+        .expect("write project");
+
+        let mut app = RossresscutApp::default();
+        let context = egui::Context::default();
+        context.begin_pass(egui::RawInput {
+            dropped_files: vec![std::sync::Arc::new(TestDroppedFile(project.clone()))],
+            ..Default::default()
+        });
+        app.handle_dropped_files(&context);
+        let mut output = context.end_pass();
+        output.textures_delta.clear();
+
+        let error = app.project_error.clone().unwrap_or_default();
+        assert!(error.contains("supports 1"), "unexpected error: {error}");
+        assert!(app.project_file.is_none());
+        assert!(matches!(app.application.state(), OpenState::Empty));
+        std::fs::remove_dir_all(&directory).ok();
+    }
+
+    fn wait_until_ready(application: &mut Application) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            application.update();
+            if matches!(application.state(), OpenState::Ready) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("media did not become ready: {:?}", application.state());
     }
 
     /// A dropped file that only exposes its path.
