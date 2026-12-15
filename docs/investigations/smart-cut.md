@@ -191,11 +191,18 @@ Matroska output accepts this argument without error. Whether it actually takes e
 6. Matroska cue points may be sparser than keyframes. In copy mode, `-ss <keyframe>` may
    land on an earlier cue and copy content from before the keyframe. Measured with an Inception HEVC MKV:
    `-ss 60.56` landed on `53.22`, and only `-ss 61.06` landed on `60.56`.
-   At planning time, use `ffmpeg -ss <target> -copyts ... -frames:v 1` + ffprobe
-   to probe the actual landing point; once a target with `landing point >= requested start` is found, extend the encoded head to the landing point
-   and use that target for the copy part. If none is found, encode the whole segment.
+   At planning time, probe the actual landing point with
+   `ffmpeg -ss <target> -copyts ... -frames:v 1 -c copy -f framecrc pipe:1` and read the packet PTS
+   from the framecrc stream time base; once a target with `landing point >= requested start` is found,
+   extend the encoded head to the landing point and use that target for the copy part. If none is found,
+   encode the whole segment. Framecrc keeps the stream base precision; Matroska output rounds to 1 ms
+   and NUT output shifts timestamps by the first packet's negative DTS.
 7. The current project already has a whole-file keyframe index, so it does not need LosslessCut's per-window on-demand lookup.
 8. `has_b_frames` is not modelled, but can be filled in from the FFprobe JSON.
+9. With B-frames, packet PTS lags DTS by up to the stream reorder depth (16 frames for H.264/HEVC).
+   A copied segment's presented span can therefore exceed its planned duration by that local reorder
+   delay, so copy-duration validation allows up to 18 frames when the source has B-frames and 4
+   frames otherwise; a sparse seek point lands seconds earlier and is still rejected.
 
 ### Inferences
 

@@ -4,31 +4,17 @@
 //! blue) at 30 fps with a keyframe every two seconds. Segment starts inside a
 //! band therefore differ visibly between smart cut and plain stream copy.
 
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
-use rossresscut::application::{Application, ExportOptions, ExportStatus, OpenState};
+use common::{fixture, temporary_directory, wait_for_ready};
+use rossresscut::application::{Application, ExportOptions, ExportStatus};
 use rossresscut::domain::time::Timestamp;
-
-fn fixture_directory() -> PathBuf {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "rossresscut-smart-cut-{}-{stamp}-{unique}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("create fixture directory");
-    directory
-}
 
 fn generate_fixture(path: &Path) {
     let status = Command::new("ffmpeg")
@@ -233,21 +219,6 @@ fn generate_hdr_fixture(path: &Path) {
     );
 }
 
-fn wait_for_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "media did not become ready before the deadline"
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
 fn wait_for_keyframes(application: &mut Application) {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
@@ -415,7 +386,7 @@ fn add_segment(application: &mut Application, start_micros: i64, end_micros: i64
 
 #[test]
 fn smart_cut_starts_at_the_requested_frame() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("source.mp4");
     let output = directory.join("smart.mp4");
     generate_fixture(&source);
@@ -449,7 +420,7 @@ fn smart_cut_starts_at_the_requested_frame() {
 
 #[test]
 fn plain_copy_falls_back_to_the_previous_keyframe() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("source.mp4");
     let output = directory.join("copy.mp4");
     generate_fixture(&source);
@@ -476,7 +447,7 @@ fn plain_copy_falls_back_to_the_previous_keyframe() {
 
 #[test]
 fn smart_cut_keeps_timeline_order_across_multiple_segments() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("source.mp4");
     let output = directory.join("ordered.mp4");
     generate_fixture(&source);
@@ -521,7 +492,7 @@ fn smart_cut_keeps_timeline_order_across_multiple_segments() {
 
 #[test]
 fn smart_cut_preserves_10_bit_hdr_metadata() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("hdr-source.mp4");
     let output = directory.join("hdr-smart.mp4");
     generate_hdr_fixture(&source);
@@ -570,9 +541,9 @@ fn smart_cut_preserves_10_bit_hdr_metadata() {
 
 #[test]
 fn smart_cut_rejects_a_codec_without_a_software_encoder() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sample.wmv");
+    let source = fixture("sample.wmv");
     assert!(source.exists(), "the wmv fixture is required");
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let output = directory.join("smart.wmv");
 
     let mut application = open_with_keyframes(&source);
@@ -595,7 +566,7 @@ fn smart_cut_rejects_a_codec_without_a_software_encoder() {
 
 #[test]
 fn smart_cut_ends_on_the_requested_frame_without_a_gap() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("b-frames.mp4");
     let output = directory.join("b-frames-smart.mp4");
     generate_b_frame_fixture(&source);
@@ -655,8 +626,52 @@ fn smart_cut_ends_on_the_requested_frame_without_a_gap() {
 }
 
 #[test]
+fn smart_cut_copies_keyframe_aligned_segments_without_reencoding() {
+    let directory = temporary_directory("smart-cut");
+    let source = directory.join("b-frames-aligned.mp4");
+    let output = directory.join("b-frames-aligned-smart.mp4");
+    generate_b_frame_fixture(&source);
+
+    let mut application = open_with_keyframes(&source);
+    // The fixture has keyframes at 3 s and 5 s, so both segment boundaries
+    // already sit on keyframes and smart cut must stay a plain stream copy.
+    add_segment(&mut application, 3_000_000, 5_000_000);
+    application
+        .start_export(
+            output.clone(),
+            ExportOptions {
+                smart_cut: true,
+                ..Default::default()
+            },
+        )
+        .expect("smart cut starts");
+    wait_for_export(&mut application);
+    assert_eq!(
+        application.export_status(),
+        &ExportStatus::Completed {
+            output: output.clone()
+        }
+    );
+
+    let commands = application.executed_ffmpeg_command_lines();
+    let own: Vec<_> = commands
+        .iter()
+        .filter(|line| line.contains("b-frames-aligned.mp4"))
+        .collect();
+    assert!(
+        !own.iter().any(|line| line.contains("libx264")),
+        "a keyframe-aligned segment must not be re-encoded: {own:?}"
+    );
+    let duration = probe_duration(&output);
+    assert!(
+        (duration - 2.0).abs() < 0.12,
+        "expected about two seconds, got {duration}"
+    );
+}
+
+#[test]
 fn smart_cut_uses_the_fast_preset_and_manual_bit_rate() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("source.mp4");
     let output = directory.join("preset.mp4");
     generate_fixture(&source);
@@ -702,7 +717,7 @@ fn smart_cut_uses_the_fast_preset_and_manual_bit_rate() {
 
 #[test]
 fn smart_cut_preserves_vfr_timestamps_and_audio_cadence() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("smart-cut");
     let source = directory.join("vfr.mp4");
     let output = directory.join("vfr-smart.mkv");
     generate_vfr_fixture(&source);
@@ -799,8 +814,8 @@ fn smart_cut_preserves_vfr_timestamps_and_audio_cadence() {
 
 #[test]
 fn smart_cut_keeps_graphical_subtitles_in_range() {
-    let source = PathBuf::from("tests/fixtures/dvb_subtitles.mkv");
-    let directory = fixture_directory();
+    let source = fixture("dvb_subtitles.mkv");
+    let directory = temporary_directory("smart-cut");
     let output = directory.join("dvb-smart.mkv");
 
     let mut application = open_with_keyframes(&source);

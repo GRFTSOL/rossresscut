@@ -40,56 +40,75 @@ pub fn probe_seek_start(
         .arg("1")
         .arg("-c")
         .arg("copy")
+        // `framecrc` reports the packet timestamps in the stream time base
+        // without a container timecode scale, so the landing keeps its full
+        // precision. Matroska rounds to 1 ms and NUT shifts the first packets
+        // by their negative DTS.
         .arg("-f")
-        .arg("matroska")
+        .arg("framecrc")
         .arg("pipe:1")
-        .stdout(Stdio::piped())
         .stderr(Stdio::null());
 
-    let mut child = ffmpeg.spawn().map_err(|source| ProbeError::Spawn {
+    let output = ffmpeg.output().map_err(|source| ProbeError::Spawn {
         path: path.to_path_buf(),
         source,
     })?;
-    let Some(stdout) = child.stdout.take() else {
-        let _ = child.wait();
-        return Ok(None);
-    };
-
-    let output = process::command("ffprobe", process::CommandPurpose::Probe)
-        .args([
-            "-v",
-            "error",
-            "-show_entries",
-            "packet=pts_time",
-            "-of",
-            "csv=p=0",
-            "-i",
-            "pipe:0",
-        ])
-        .stdin(Stdio::from(stdout))
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .output()
-        .map_err(|source| ProbeError::Spawn {
-            path: path.to_path_buf(),
-            source,
-        });
-
-    // ffmpeg may exit with SIGPIPE when ffprobe stops after one packet.
-    let _ = child.wait();
-    let output = output?;
     if !output.status.success() {
         return Ok(None);
     }
-
     let stdout = String::from_utf8(output.stdout).map_err(|source| ProbeError::OutputNotUtf8 {
         path: path.to_path_buf(),
         source,
     })?;
-    Ok(stdout.lines().find_map(|line| {
-        let field = line.trim().split(',').next()?;
-        Timestamp::from_seconds(field)
-    }))
+    Ok(parse_framecrc_pts(&stdout))
+}
+
+/// Parses the first packet timestamp from `ffmpeg -f framecrc` output.
+///
+/// The header carries the stream time base; each data row starts with the
+/// output stream index, then DTS, PTS, duration, size and a hash. Presentation
+/// timestamps are what the planner needs because `-ss` lands on a decoded
+/// frame.
+fn parse_framecrc_pts(output: &str) -> Option<Timestamp> {
+    let mut time_base: Option<(i64, i64)> = None;
+    for line in output.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("#tb 0:") {
+            let (numerator, denominator) = rest.trim().split_once('/')?;
+            time_base = Some((
+                numerator.trim().parse().ok()?,
+                denominator.trim().parse().ok()?,
+            ));
+            continue;
+        }
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let mut fields = line.split(',');
+        if fields.next()?.trim() != "0" {
+            continue;
+        }
+        let _dts = fields.next()?;
+        let pts: i64 = fields.next()?.trim().parse().ok()?;
+        let (numerator, denominator) = time_base?;
+        return ticks_to_timestamp(pts, numerator, denominator);
+    }
+    None
+}
+
+/// Converts stream ticks to microseconds, rounding to the nearest one.
+fn ticks_to_timestamp(ticks: i64, numerator: i64, denominator: i64) -> Option<Timestamp> {
+    if denominator <= 0 {
+        return None;
+    }
+    let numerator = i128::from(ticks) * i128::from(numerator) * 1_000_000;
+    let denominator = i128::from(denominator);
+    let rounded = if numerator >= 0 {
+        (numerator + denominator / 2) / denominator
+    } else {
+        (numerator - denominator / 2) / denominator
+    };
+    i64::try_from(rounded).ok().map(Timestamp::from_micros)
 }
 
 /// Formats a timestamp as decimal seconds with microsecond precision.
@@ -113,5 +132,31 @@ mod tests {
             "1.234567"
         );
         assert_eq!(format_seconds(Timestamp::from_micros(0)), "0.000000");
+    }
+
+    #[test]
+    fn parses_framecrc_pts_in_stream_timebase() {
+        let output = "#tb 0: 1/10000000\n\
+                      0,   36367000,   37037000,   333667,    34976, 0x6935096b\n";
+        assert_eq!(
+            parse_framecrc_pts(output),
+            Some(Timestamp::from_micros(3_703_700))
+        );
+    }
+
+    #[test]
+    fn rounds_framecrc_ticks_to_the_nearest_microsecond() {
+        let output = "#tb 0: 1/10000000\n\
+                      0,    -446997,     220337,   333667,    34976, 0x33d852fe\n";
+        assert_eq!(
+            parse_framecrc_pts(output),
+            Some(Timestamp::from_micros(22_034))
+        );
+    }
+
+    #[test]
+    fn returns_none_without_a_packet_row() {
+        let output = "#tb 0: 1/90000\n#codec_id 0: h264\n";
+        assert_eq!(parse_framecrc_pts(output), None);
     }
 }

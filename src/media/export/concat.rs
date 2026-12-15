@@ -329,14 +329,23 @@ impl fmt::Display for MultiExportError {
                 )
             }
             Self::InvalidPart { index } => {
-                write!(formatter, "segment {index} has an invalid range")
+                write!(
+                    formatter,
+                    "exported segment {} has an invalid range",
+                    index + 1
+                )
             }
             Self::SmartCut { index, reason } => {
-                write!(formatter, "segment {index} cannot be smart cut: {reason}")
+                write!(
+                    formatter,
+                    "exported segment {} cannot be smart cut: {reason}",
+                    index + 1
+                )
             }
             Self::SmartCutSeek { index } => write!(
                 formatter,
-                "segment {index} could not be stream copied from its planned keyframe; the source may have sparse seek points"
+                "exported segment {} could not be stream copied from its planned keyframe; the source may have sparse seek points",
+                index + 1
             ),
             Self::Planning(error) => {
                 write!(
@@ -831,12 +840,18 @@ impl MultiExport {
     /// silently duplicates content, so fail instead of exporting a wrong cut.
     fn refresh_durations(&mut self) -> Result<(), MultiExportError> {
         if let Some(context) = self.smart_cut.as_ref() {
-            // Copy cuts can end a few frames past the request because the
-            // packet that crosses the boundary is kept. A sparse seek point
-            // lands seconds earlier, so a generous tolerance still separates
-            // the two cases.
+            // A copy cut can end past the request because the packet that
+            // crosses the boundary is kept, and B-frames delay presentation by
+            // up to the stream's reorder depth (16 frames for H.264/HEVC). Both
+            // are local; a sparse seek point lands seconds earlier, so a wide
+            // tolerance still separates them.
+            let frames = if context.encode.b_frames.is_some_and(|count| count > 0) {
+                18
+            } else {
+                4
+            };
             let tolerance =
-                Duration::from_micros(context.frame_duration.micros().saturating_mul(4));
+                Duration::from_micros(context.frame_duration.micros().saturating_mul(frames));
             for (index, part) in self.parts.iter().enumerate() {
                 if part.encode {
                     continue;

@@ -191,11 +191,15 @@ Matroska 输出接受该参数，不报错。是否真的生效不影响可行�
 6. Matroska 的 cue 点可能比关键帧稀疏。`-ss <关键帧>` 在 copy 模式下可能
    落到更早的 cue，把关键帧之前的内容一起复制。实测 Inception HEVC MKV：
    `-ss 60.56` 落到 `53.22`，`-ss 61.06` 才落到 `60.56`。
-   规划阶段用 `ffmpeg -ss <target> -copyts ... -frames:v 1` + ffprobe
-   探测实际落点；找到 `落点 >= 请求起点` 的目标后，编码头延长到落点，
-   copy 段使用该目标。找不到时整段编码。
+   规划阶段用 `ffmpeg -ss <target> -copyts ... -frames:v 1 -c copy -f framecrc pipe:1`
+   探测实际落点，并按 framecrc 的流时间基读取包 PTS；找到 `落点 >= 请求起点` 的目标后，
+   编码头延长到落点，copy 段使用该目标。找不到时整段编码。
+   framecrc 保留流时间基精度；Matroska 输出会取整到 1 ms，NUT 输出会因首个包的负 DTS 整体平移。
 7. 当前项目已经拥有全片关键帧索引，不需要像 LosslessCut 那样按窗口现查。
 8. `has_b_frames` 未建模，但可以从 FFprobe JSON 补上。
+9. 源带 B 帧时，包 PTS 相对 DTS 的延迟最多可达流的重排深度（H.264/HEVC 为 16 帧），
+   复制段按显示时间计算的跨度可能因此比计划多出该局部重排延迟；因此复制段的时长校验在
+   有 B 帧时最多允许 18 帧、无 B 帧时允许 4 帧，稀疏 seek 落点会提前数秒，仍然会被拒绝。
 
 ### 推论
 
