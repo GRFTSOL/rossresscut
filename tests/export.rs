@@ -4,33 +4,17 @@
 //! 1080p30 H.264/AAC fixture so the suite stays fast and does not depend on
 //! external media files.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod common;
 
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use common::temporary_directory;
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::export::{ExportEvent, ExportProcess, ExportRequest};
-
-fn fixture_directory() -> PathBuf {
-    // Tests run in parallel and the clock alone can collide on a fast machine,
-    // which used to make one test delete another test's workspace.
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "rossresscut-export-{}-{stamp}-{unique}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("create fixture directory");
-    directory
-}
 
 fn generate_fixture(path: &Path) {
     let status = Command::new("ffmpeg")
@@ -190,7 +174,7 @@ fn run_export(request: &ExportRequest) -> (bool, String) {
 
 #[test]
 fn exports_a_segment_without_reencoding() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("export");
     let source = directory.join("source.mp4");
     let output = directory.join("output.mp4");
     generate_fixture(&source);
@@ -227,7 +211,7 @@ fn exports_a_segment_without_reencoding() {
 
 #[test]
 fn cancel_is_idempotent_and_reaps_the_process() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("export");
     let source = directory.join("source.mp4");
     let output = directory.join("cancelled.mp4");
     generate_fixture(&source);

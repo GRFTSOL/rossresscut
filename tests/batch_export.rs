@@ -1,18 +1,20 @@
 //! Integration test for batch export.
 
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::thread;
 use std::time::{Duration as StdDuration, Instant};
 
+use common::{fixture, temporary_directory};
 use rossresscut::application::{Application, BatchItemStatus, BatchRequest, BatchSegment};
 use rossresscut::domain::time::Timestamp;
 
 #[test]
 fn exports_a_queued_file_with_the_current_segments() {
-    let source = PathBuf::from("tests/fixtures/sample.mp4");
-    let directory = std::env::temp_dir().join(format!("rossresscut-batch-{}", std::process::id()));
-    fs::create_dir_all(&directory).expect("output directory");
+    let source = fixture("sample.mp4");
+    let directory = temporary_directory("batch");
 
     let mut application = Application::new();
     let started = application.start_batch(BatchRequest {
@@ -51,10 +53,8 @@ fn exports_a_queued_file_with_the_current_segments() {
 
 #[test]
 fn skips_files_without_a_matching_segment() {
-    let source = PathBuf::from("tests/fixtures/sample.mp4");
-    let directory =
-        std::env::temp_dir().join(format!("rossresscut-batch-skip-{}", std::process::id()));
-    fs::create_dir_all(&directory).expect("output directory");
+    let source = fixture("sample.mp4");
+    let directory = temporary_directory("batch-skip");
 
     let mut application = Application::new();
     application.start_batch(BatchRequest {
@@ -93,11 +93,11 @@ fn skips_files_without_a_matching_segment() {
 
 #[test]
 fn merges_the_batch_outputs_into_one_file() {
-    let root = std::env::temp_dir().join(format!("rossresscut-merge-{}", std::process::id()));
+    let root = temporary_directory("batch-merge");
     let outputs = root.join("out");
     fs::create_dir_all(&outputs).expect("workspace");
 
-    let source = PathBuf::from("tests/fixtures/sample.mp4");
+    let source = fixture("sample.mp4");
     let first = root.join("a.mp4");
     let second = root.join("b.mp4");
     fs::copy(&source, &first).expect("copy a");

@@ -4,13 +4,15 @@
 //! 320x240 30fps clip with red, green and blue five-second sections, so the
 //! output order can be verified from frame colours.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod common;
 
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use common::{fixture, temporary_directory};
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::export::{
     ExportSegment, MultiExport, MultiExportEvent, MultiExportRequest, SubtitlePlan,
@@ -19,24 +21,6 @@ use rossresscut::media::subtitle;
 
 const WIDTH: usize = 320;
 const HEIGHT: usize = 240;
-
-fn fixture_directory() -> PathBuf {
-    // Tests run in parallel and the clock alone can collide on a fast machine,
-    // which used to make one test delete another test's workspace.
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "rossresscut-multi-{}-{stamp}-{unique}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("create fixture directory");
-    directory
-}
 
 fn generate_fixture(path: &Path) {
     let status = Command::new("ffmpeg")
@@ -392,7 +376,7 @@ fn dominant(rgb: (u8, u8, u8)) -> &'static str {
 
 #[test]
 fn chapters_follow_actual_part_lengths() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("source.mp4");
     let output = directory.join("chapters.mkv");
     generate_fixture(&source);
@@ -448,7 +432,7 @@ fn chapters_follow_actual_part_lengths() {
 
 #[test]
 fn source_chapters_do_not_leak_into_the_output() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("source-chapters.mp4");
     let output = directory.join("output.mp4");
     generate_fixture_with_source_chapters(&source);
@@ -474,7 +458,7 @@ fn source_chapters_do_not_leak_into_the_output() {
 
 #[test]
 fn preserves_timeline_order_instead_of_source_order() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("source.mp4");
     let output = directory.join("output.mp4");
     generate_fixture(&source);
@@ -519,7 +503,7 @@ fn preserves_timeline_order_instead_of_source_order() {
 
 #[test]
 fn cancellation_removes_temporary_files() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("source.mp4");
     let output = directory.join("cancelled.mp4");
     generate_fixture(&source);
@@ -549,7 +533,7 @@ fn cancellation_removes_temporary_files() {
 
 #[test]
 fn joins_parts_without_a_frame_gap() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("source-av.mp4");
     let output = directory.join("gapless.mkv");
     generate_fixture_with_audio(&source);
@@ -641,8 +625,8 @@ fn joins_parts_without_a_frame_gap() {
 
 #[test]
 fn multipart_export_replaces_source_subtitles() {
-    let source = PathBuf::from("tests/fixtures/sample.mkv");
-    let directory = fixture_directory();
+    let source = fixture("sample.mkv");
+    let directory = temporary_directory("multi");
     let output = directory.join("subtitles.mkv");
     // Duplicate the subtitle stream so a plain `-map 0` (the bug) leaves two
     // subtitle tracks in the output, while the cropped replacement leaves one.
@@ -715,7 +699,7 @@ fn multipart_export_replaces_source_subtitles() {
 
 #[test]
 fn joins_vfr_parts_without_a_gap() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("multi");
     let source = directory.join("vfr.mp4");
     let output = directory.join("vfr.mkv");
     generate_vfr_fixture(&source);

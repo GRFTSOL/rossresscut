@@ -2,51 +2,13 @@
 //!
 //! Uses the synthetic fixtures so the real FFprobe path is exercised.
 
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod common;
 
+use std::fs;
+
+use common::{fixture, temporary_directory, wait_for_ready};
 use rossresscut::application::{Application, OpenState};
 use rossresscut::domain::time::Timestamp;
-
-fn temporary_directory() -> PathBuf {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "rossresscut-project-{}-{stamp}-{unique}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("create temp directory");
-    directory
-}
-
-fn wait_for_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "media did not become ready before the deadline"
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures")
-        .join(name)
-}
 
 #[test]
 fn creates_segments_from_container_chapters() {
@@ -85,7 +47,7 @@ fn media_without_chapters_starts_empty() {
 
 #[test]
 fn saves_and_restores_chapter_titles() {
-    let directory = temporary_directory();
+    let directory = temporary_directory("project");
     let project = directory.join("clip.rrc");
 
     let mut application = Application::new();
@@ -111,4 +73,36 @@ fn saves_and_restores_chapter_titles() {
     if let Err(error) = fs::remove_dir_all(&directory) {
         eprintln!("could not remove {}: {error}", directory.display());
     }
+}
+
+#[test]
+fn a_project_with_a_missing_source_keeps_segments_and_can_rebind() {
+    let directory = temporary_directory("project-rebind");
+    let source = directory.join("source.mp4");
+    fs::copy(fixture("sample.mp4"), &source).expect("copy fixture");
+    let project = directory.join("clip.rrc");
+
+    let mut original = Application::new();
+    original.open_media(source.clone());
+    wait_for_ready(&mut original);
+    original.set_in_point(Timestamp::from_micros(100_000));
+    original.set_out_point(Timestamp::from_micros(600_000));
+    original.add_segment().expect("add segment");
+    let expected = original.timeline().segments().to_vec();
+    original.save_project(&project).expect("save project");
+    assert!(!expected.is_empty());
+
+    fs::remove_file(&source).expect("remove source");
+    let mut restored = Application::new();
+    restored.load_project(&project).expect("load project");
+    assert!(matches!(restored.state(), OpenState::Failed { .. }));
+    assert_eq!(restored.timeline().segments(), expected.as_slice());
+    assert_eq!(restored.missing_project_source(), Some(source.as_path()));
+
+    let replacement = fixture("sample.mp4");
+    restored.rebind_source(replacement.clone());
+    wait_for_ready(&mut restored);
+    assert_eq!(restored.timeline().segments(), expected.as_slice());
+    assert_eq!(restored.timeline().source(), Some(replacement.as_path()));
+    fs::remove_dir_all(&directory).ok();
 }

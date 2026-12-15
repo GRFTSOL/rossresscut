@@ -1,10 +1,12 @@
 //! Integration tests for preview decoding and application playback.
 
-use std::path::{Path, PathBuf};
+mod common;
+
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rossresscut::application::{Application, OpenState};
+use common::{fixture, wait_for_ready};
+use rossresscut::application::Application;
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::preview::{
     HardwareAcceleration, PreviewVideo, PreviewVideoConfig, PreviewVideoResult, VideoFrame,
@@ -12,13 +14,6 @@ use rossresscut::media::preview::{
 
 const FIXTURE_WIDTH: u32 = 160;
 const FIXTURE_HEIGHT: u32 = 120;
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join(name)
-}
 
 fn start_preview(start: Timestamp) -> PreviewVideo {
     PreviewVideo::start(PreviewVideoConfig {
@@ -51,20 +46,6 @@ fn wait_for_frame(video: &mut PreviewVideo) -> VideoFrame {
             }
         }
     }
-}
-
-fn wait_until_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-
-    while Instant::now() < deadline {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-
-    panic!("media did not become ready: {:?}", application.state());
 }
 
 /// Creates an application that decodes in software.
@@ -137,7 +118,7 @@ fn reports_decoder_failures() {
 fn application_scrubs_with_a_fast_preview() {
     let mut application = new_application();
     application.open_media(fixture("sample-video-only.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     let target = Timestamp::from_micros(1_000_000);
     application.scrub(target);
@@ -164,7 +145,7 @@ fn application_scrubs_with_a_fast_preview() {
 fn application_steps_by_one_second() {
     let mut application = new_application();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.step_second(true);
     assert_eq!(application.position(), Timestamp::from_micros(1_000_000));
@@ -180,7 +161,7 @@ fn application_steps_by_one_second() {
 fn stepping_a_second_does_not_add_the_pause_delta() {
     let mut application = new_application();
     application.open_media(fixture("sample-video-only.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.play();
     thread::sleep(Duration::from_millis(80));
@@ -197,7 +178,7 @@ fn stepping_a_second_does_not_add_the_pause_delta() {
 fn application_plays_pauses_and_seeks_video() {
     let mut application = new_application();
     application.open_media(fixture("sample-video-only.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     assert!(!application.is_playing());
 

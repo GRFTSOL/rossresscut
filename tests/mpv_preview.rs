@@ -5,20 +5,15 @@
 
 #![cfg(feature = "mpv-preview")]
 
-use std::path::{Path, PathBuf};
+mod common;
+
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rossresscut::application::{Application, OpenState};
+use common::{fixture, wait_for_ready};
+use rossresscut::application::Application;
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::preview::{MpvPreview, MpvPreviewConfig};
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join(name)
-}
 
 fn start(name: &str, start_paused: bool) -> MpvPreview {
     MpvPreview::start(
@@ -41,19 +36,7 @@ fn open_ready(name: &str) -> Application {
     application.enable_mpv_preview();
     application.open_media(fixture(name));
 
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < deadline {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    assert!(
-        matches!(application.state(), OpenState::Ready),
-        "media did not become ready: {:?}",
-        application.state()
-    );
+    wait_for_ready(&mut application);
     assert!(
         application.uses_mpv_preview(),
         "the mpv preview backend did not start"

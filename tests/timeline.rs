@@ -1,33 +1,13 @@
 //! Integration tests for segment editing commands.
 
-use std::path::{Path, PathBuf};
-use std::thread;
-use std::time::{Duration, Instant};
+mod common;
 
-use rossresscut::application::{Application, OpenState, SegmentCommandError};
+use std::path::PathBuf;
+
+use common::{fixture, wait_for_ready};
+use rossresscut::application::{Application, SegmentCommandError};
 use rossresscut::domain::segment::{SegmentId, Timeline};
 use rossresscut::domain::time::Timestamp;
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join(name)
-}
-
-fn wait_until_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-
-    while Instant::now() < deadline {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-
-    panic!("media did not become ready: {:?}", application.state());
-}
 
 fn micros(value: i64) -> Timestamp {
     Timestamp::from_micros(value)
@@ -93,7 +73,7 @@ fn edl_order_is_independent_of_source_time() {
 fn selected_id_survives_reorder_and_sort() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     // Same source-time relationship as the Domain test, scaled to the fixture:
     // A = [0, 1s), B = [2s, 3s), C = [0.5s, 1.5s).
@@ -136,7 +116,7 @@ fn selected_id_survives_reorder_and_sort() {
 fn output_order_is_creation_order_until_explicitly_sorted() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(200_000));
     application.set_out_point(micros(800_000));
@@ -165,7 +145,7 @@ fn output_order_is_creation_order_until_explicitly_sorted() {
 fn reorders_segments_and_keeps_selection_by_id() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(500_000));
@@ -193,7 +173,7 @@ fn reorders_segments_and_keeps_selection_by_id() {
 fn edits_enabled_state_and_bounds_by_id() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(200_000));
     application.set_out_point(micros(800_000));
@@ -236,7 +216,7 @@ fn edits_enabled_state_and_bounds_by_id() {
 fn removes_selected_segment_and_selects_a_neighbour() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(500_000));
@@ -262,7 +242,7 @@ fn removes_selected_segment_and_selects_a_neighbour() {
 fn rejects_incomplete_or_reversed_markers() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     assert_eq!(
         application.add_segment(),
@@ -286,7 +266,7 @@ fn rejects_incomplete_or_reversed_markers() {
 fn closing_media_clears_the_timeline() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(500_000));
@@ -303,7 +283,7 @@ fn closing_media_clears_the_timeline() {
 fn undo_redo_copy_paste_and_clear_keep_identity() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(1_000_000));
@@ -339,7 +319,7 @@ fn undo_redo_copy_paste_and_clear_keep_identity() {
 fn random_shuffle_and_merge_stay_valid() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     let created = application.add_random_segments(3).expect("random segments");
     assert_eq!(created, 3);
@@ -373,7 +353,7 @@ fn random_shuffle_and_merge_stay_valid() {
 fn inverting_segments_creates_the_complement() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(1_000_000));
@@ -391,7 +371,7 @@ fn inverting_segments_creates_the_complement() {
 fn cut_shortcut_edits_the_selected_segment_head_and_tail() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(500_000));
     application.set_out_point(micros(1_500_000));
@@ -418,7 +398,7 @@ fn cut_shortcut_edits_the_selected_segment_head_and_tail() {
 fn cut_shortcut_after_the_segment_end_starts_a_new_marker() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(500_000));
     application.set_out_point(micros(1_500_000));
@@ -439,7 +419,7 @@ fn cut_shortcut_after_the_segment_end_starts_a_new_marker() {
 fn cut_shortcut_without_a_selection_completes_the_cut_point() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.select_segment(None);
     application
@@ -462,7 +442,7 @@ fn cut_shortcut_without_a_selection_completes_the_cut_point() {
 fn a_pending_cut_point_takes_precedence_over_the_selection() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(1_000_000));
@@ -491,7 +471,7 @@ fn a_pending_cut_point_takes_precedence_over_the_selection() {
 fn a_pending_cut_point_keeps_alt_i_in_the_cut_flow() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.set_in_point(micros(0));
     application.set_out_point(micros(1_000_000));
@@ -519,7 +499,7 @@ fn a_pending_cut_point_keeps_alt_i_in_the_cut_flow() {
 fn completing_a_cut_point_rejects_a_reversed_range() {
     let mut application = Application::new();
     application.open_media(fixture("sample-keyframes.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.select_segment(None);
     application

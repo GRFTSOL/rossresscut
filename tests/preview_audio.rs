@@ -2,34 +2,15 @@
 //!
 //! Ignored by default because CI runners do not provide an audio device.
 
-use std::path::{Path, PathBuf};
+mod common;
+
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rossresscut::application::{Application, OpenState};
+use common::{fixture, wait_for_ready};
+use rossresscut::application::Application;
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::preview::{PreviewAudio, PreviewAudioStatus};
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join(name)
-}
-
-fn wait_until_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-
-    while Instant::now() < deadline {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-
-    panic!("media did not become ready: {:?}", application.state());
-}
 
 #[test]
 #[ignore = "requires a working audio output device"]
@@ -60,7 +41,7 @@ fn plays_audio_through_system_output() {
 fn application_starts_audio_playback() {
     let mut application = Application::new();
     application.open_media(fixture("sample.mp4"));
-    wait_until_ready(&mut application);
+    wait_for_ready(&mut application);
 
     application.play();
     assert!(application.is_playing());

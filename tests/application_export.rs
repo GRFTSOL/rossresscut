@@ -4,33 +4,17 @@
 //! and drives `Application` exactly as the UI does: open, mark, add segment,
 //! export, poll until completion.
 
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
-use rossresscut::application::{Application, ExportStatus, OpenState};
+use common::{fixture, temporary_directory, wait_for_ready};
+use rossresscut::application::{Application, ExportStatus};
 use rossresscut::domain::time::Timestamp;
-
-fn fixture_directory() -> PathBuf {
-    // Tests run in parallel and the clock alone can collide on a fast machine,
-    // which used to make one test delete another test's workspace.
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let directory = std::env::temp_dir().join(format!(
-        "rossresscut-app-export-{}-{stamp}-{unique}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&directory).expect("create fixture directory");
-    directory
-}
 
 fn generate_fixture(path: &Path) {
     let status = Command::new("ffmpeg")
@@ -106,21 +90,6 @@ fn probe_codec(path: &Path) -> (String, u32, u32) {
     (codec, width, height)
 }
 
-fn wait_for_ready(application: &mut Application) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        application.update();
-        if matches!(application.state(), OpenState::Ready) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "media did not become ready before the deadline"
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-}
-
 fn wait_for_export(application: &mut Application) {
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
@@ -138,7 +107,7 @@ fn wait_for_export(application: &mut Application) {
 
 #[test]
 fn exports_the_first_enabled_segment_through_the_application() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     let output = directory.join("output.mp4");
     generate_fixture(&source);
@@ -294,7 +263,7 @@ fn output_duration(path: &Path) -> f64 {
 
 #[test]
 fn cut_points_create_and_split_segments() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     generate_fixture(&source);
 
@@ -336,7 +305,7 @@ fn cut_points_create_and_split_segments() {
 
 #[test]
 fn exports_enabled_segments_in_timeline_order() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     let output = directory.join("ordered.mp4");
     generate_fixture(&source);
@@ -387,7 +356,7 @@ fn exports_enabled_segments_in_timeline_order() {
 
 #[test]
 fn exports_custom_chapter_titles() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     let output = directory.join("titled.mp4");
     generate_fixture(&source);
@@ -434,7 +403,7 @@ fn exports_custom_chapter_titles() {
 
 #[test]
 fn exports_without_a_deleted_chapter() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     let output = directory.join("deleted-chapter.mp4");
     generate_fixture(&source);
@@ -488,8 +457,8 @@ fn exports_without_a_deleted_chapter() {
 
 #[test]
 fn removes_a_source_chapter_from_the_export() {
-    let directory = fixture_directory();
-    let source = PathBuf::from("tests/fixtures/sample.mkv");
+    let directory = temporary_directory("app-export");
+    let source = fixture("sample.mkv");
     let output = directory.join("source-chapters.mkv");
 
     let mut application = Application::new();
@@ -530,7 +499,7 @@ fn removes_a_source_chapter_from_the_export() {
 
 #[test]
 fn single_segment_chapter_uses_the_actual_output_duration() {
-    let directory = fixture_directory();
+    let directory = temporary_directory("app-export");
     let source = directory.join("source.mp4");
     let output = directory.join("single.mp4");
     generate_fixture(&source);

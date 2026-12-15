@@ -4,29 +4,20 @@
 //! plain stream copy keeps cues outside the range and stretches the container.
 //! This test covers the SRT cropping path that replaces the source track.
 
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::thread;
-use std::time::{Duration as StdDuration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration as StdDuration, Instant};
 
+use common::{fixture, temporary_directory};
 use rossresscut::domain::time::Timestamp;
 use rossresscut::media::export::{ExportEvent, ExportProcess, ExportRequest, SubtitlePlan};
 use rossresscut::media::subtitle;
 
-const SOURCE: &str = "tests/fixtures/sample.mkv";
 const SUBTITLE_STREAM: usize = 3;
-
-fn temporary_output(name: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock after epoch")
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "rossresscut-subtitle-{}-{stamp}-{name}",
-        std::process::id()
-    ))
-}
 
 fn run_export(request: &ExportRequest) {
     let mut process = ExportProcess::start(request).expect("start export");
@@ -96,16 +87,18 @@ fn probe_subtitle_timestamps(path: &Path) -> Vec<String> {
 
 #[test]
 fn crops_subtitles_and_keeps_the_container_duration() {
-    let srt = subtitle::extract(Path::new(SOURCE), SUBTITLE_STREAM).expect("extract subtitles");
+    let source = fixture("sample.mkv");
+    let srt = subtitle::extract(&source, SUBTITLE_STREAM).expect("extract subtitles");
     assert!(srt.contains("Hello"), "fixture subtitles: {srt}");
 
-    let output = temporary_output("cropped.mkv");
+    let directory = temporary_directory("subtitle");
+    let output = directory.join("cropped.mkv");
     let plan = SubtitlePlan {
         srt,
         keep_partial: true,
     };
     let request = ExportRequest::new(
-        SOURCE,
+        &source,
         Timestamp::from_micros(500_000),
         Timestamp::from_micros(1_500_000),
         &output,
@@ -117,7 +110,7 @@ fn crops_subtitles_and_keeps_the_container_duration() {
 
     let last_pts = probe_last_video_pts(&output);
     let timestamps = probe_subtitle_timestamps(&output);
-    fs::remove_file(&output).ok();
+    fs::remove_dir_all(&directory).ok();
 
     // The input seek falls back to the previous keyframe, so the video covers
     // at least the requested second rather than exactly one second.
@@ -135,15 +128,17 @@ fn crops_subtitles_and_keeps_the_container_duration() {
 
 #[test]
 fn dropping_partial_cues_removes_the_crossing_one() {
-    let srt = subtitle::extract(Path::new(SOURCE), SUBTITLE_STREAM).expect("extract subtitles");
+    let source = fixture("sample.mkv");
+    let srt = subtitle::extract(&source, SUBTITLE_STREAM).expect("extract subtitles");
 
-    let output = temporary_output("dropped.mkv");
+    let directory = temporary_directory("subtitle-drop");
+    let output = directory.join("dropped.mkv");
     let plan = SubtitlePlan {
         srt,
         keep_partial: false,
     };
     let request = ExportRequest::new(
-        SOURCE,
+        &source,
         Timestamp::from_micros(500_000),
         Timestamp::from_micros(1_500_000),
         &output,
@@ -154,7 +149,7 @@ fn dropping_partial_cues_removes_the_crossing_one() {
     run_export(&request);
 
     let timestamps = probe_subtitle_timestamps(&output);
-    fs::remove_file(&output).ok();
+    fs::remove_dir_all(&directory).ok();
 
     // "Hello" starts before the cut and "World" extends past its end, so both
     // are dropped and only the output container remains.
