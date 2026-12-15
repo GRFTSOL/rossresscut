@@ -70,6 +70,8 @@
 - **运行时 DLL**：`libmpv-2.dll` 必须与 exe 同目录或位于 `PATH`。集成测试的 exe 在
   `target\debug\deps` 下，需要把 DLL 也复制到那里。
 - **FFmpeg / FFprobe**：`ffmpeg.exe`、`ffprobe.exe` 位于 `C:\bin` 并在 `PATH` 中。
+- **GitHub CLI**：`gh` 位于 `C:\bin`，已登录并可用于发布；按 `RELEASING.md` 使用
+  `gh release create` / `gh release edit`，不要打印或提交认证 token。
 - **准入门槛**：在 Git Bash 中一条命令跑完全部检查：
 
   ```bash

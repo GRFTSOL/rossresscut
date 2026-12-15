@@ -82,13 +82,33 @@ the AUR or a public repository, switch to a tagged tarball flow instead of
 
 ### GitHub Actions
 
-If you do not package on the local machine, just push a `v*` tag (the `Release`
-workflow can also be triggered manually):
+If you do not package on the local machine, push a `v*` tag and create the
+matching GitHub Release with GitHub CLI (the `Release` workflow can also be
+triggered manually):
 
 ```bash
-git tag v0.4.2
-git push origin v0.4.2
+git tag v0.5.0
+git push origin v0.5.0
+gh release create v0.5.0 \
+  --repo GRFTSOL/rossresscut \
+  --title v0.5.0 \
+  --notes-file release-notes.md
 ```
+
+- Pushing the tag starts the `Release` workflow, but it does not create a Release
+  page. Create the Release immediately after pushing the tag so the workflow's
+  attach jobs can find it.
+- Release notes start from the matching `CHANGELOG.md` entry and include the runtime
+  dependencies listed in section 4 and the package checksums.
+- After the workflow uploads the packages, read their checksums from the asset
+  digests and update the notes:
+
+  ```bash
+  gh release view v0.5.0 --repo GRFTSOL/rossresscut \
+    --json assets --jq '.assets[] | {name, digest}'
+  gh release edit v0.5.0 --repo GRFTSOL/rossresscut \
+    --notes-file release-notes.md
+  ```
 
 - Runs `cargo build --release --locked` and `makepkg` in an
   `archlinux/archlinux:base-devel` container; the artifact is the same
@@ -101,7 +121,13 @@ git push origin v0.4.2
   same name already exists it is attached to it; when no Release exists, only the
   artifact is kept and no empty Release page is created (GitHub generates the
   Source code archives with the Release, which satisfies the GPL source provision
-  requirement).
+  requirement). If the workflow finished before the Release was created, rerun it
+  so the attach jobs run again:
+
+  ```bash
+  gh run list --repo GRFTSOL/rossresscut --workflow Release --limit 5
+  gh run rerun <run-id> --repo GRFTSOL/rossresscut
+  ```
 - This workflow does not run `./scripts/check.sh`: the Rust in the container is the
   Arch rolling release, so fmt / clippy / tests are handled by the `CI` workflow on
   push.

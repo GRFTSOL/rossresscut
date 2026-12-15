@@ -60,7 +60,7 @@
 5. **每次写完代码都用 `fuck-u-code-analysis` 检查一下；查看其输出并判断是否合理。如果合理，依照它的输出进行更正，然后再提交 commit。**
 6. 提交前运行 `./scripts/check.sh` 并确保全部通过。禁止声称没有实际运行的检查已经通过。
 7. 检查 UI：Linux 优先用 `scripts/ui_a11y.py` 读取和点击控件；Windows 用截图加输入注入。截图只用于颜色、布局与视频画面。用法见 `docs/development.md`。
-8. 不自动 commit、push、reset、rebase 或修改历史，除非用户明确要求。
+8. 不自动 commit、push、reset、rebase 或修改历史，除非用户明确要求。用户要求发布时按 `RELEASING.md` 执行，除 tag 外还要创建对应的 GitHub Release，让 workflow 能上传产物。
 9. 思维过程（包括内部推理）、计划与回答一律使用简体中文；代码、标识符、命令、日志与专有名词不强行翻译。
 
 ## 完成标准

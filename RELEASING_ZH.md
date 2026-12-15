@@ -76,12 +76,30 @@ sudo pacman -R rossresscut
 
 ### GitHub Actions
 
-不用本机打包时，推送 `v*` tag 即可（也可手动触发 `Release` workflow）：
+不用本机打包时，推送 `v*` tag 并用 GitHub CLI 创建对应的 GitHub Release
+（也可手动触发 `Release` workflow）：
 
 ```bash
-git tag v0.4.2
-git push origin v0.4.2
+git tag v0.5.0
+git push origin v0.5.0
+gh release create v0.5.0 \
+  --repo GRFTSOL/rossresscut \
+  --title v0.5.0 \
+  --notes-file release-notes.md
 ```
+
+- 推送 tag 只会启动 `Release` workflow，不会自动创建 Release 页。应在推送 tag 后
+  尽快创建 Release，让 workflow 的附加 job 能找到它。
+- Release 说明以对应的 `CHANGELOG_ZH.md` 条目为底稿，并包含第 4 节的运行时依赖与
+  各包校验和。
+- workflow 上传产物后，从附件 digest 读取校验和并更新说明：
+
+  ```bash
+  gh release view v0.5.0 --repo GRFTSOL/rossresscut \
+    --json assets --jq '.assets[] | {name, digest}'
+  gh release edit v0.5.0 --repo GRFTSOL/rossresscut \
+    --notes-file release-notes.md
+  ```
 
 - 在 `archlinux/archlinux:base-devel` 容器里运行 `cargo build --release --locked`
   与 `makepkg`，产物是同一个 `.pkg.tar.zst`，另附 `SHA256SUMS`。
@@ -89,7 +107,13 @@ git push origin v0.4.2
 - `makepkg` 拒绝以 root 运行，因此编译和打包都在临时非 root 用户下执行。
 - 产物同时上传为 workflow artifact。同名 Release 已存在时附加进去；Release
   不存在时只保留 artifact，不会创建空 Release 页（Source code 归档由 GitHub
-  随 Release 生成，满足 GPL 的源码提供要求）。
+  随 Release 生成，满足 GPL 的源码提供要求）。如果 workflow 在 Release 创建之前
+  就已结束，需要重跑它，让附加 job 再次执行：
+
+  ```bash
+  gh run list --repo GRFTSOL/rossresscut --workflow Release --limit 5
+  gh run rerun <run-id> --repo GRFTSOL/rossresscut
+  ```
 - 该 workflow 不跑 `./scripts/check.sh`：容器里的 Rust 是 Arch 滚动版，
   fmt / clippy / 测试由 `CI` workflow 在 push 时负责。
 - 仍然只适合源码/私有渠道发布；AUR 需要基于 tagged tarball 的独立 PKGBUILD。

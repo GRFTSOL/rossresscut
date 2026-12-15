@@ -87,7 +87,8 @@ here, this file wins.
    screenshots plus input injection. Screenshots are only for color, layout, and the video image.
    See `docs/development.md` for usage.
 8. Do not commit, push, reset, rebase, or rewrite history automatically unless the user explicitly
-   asks.
+   asks. When the user asks to release, follow `RELEASING.md` and create the matching GitHub Release
+   as well as the tag, so the workflow attaches the packages.
 9. Use Simplified Chinese for thinking (including internal reasoning), plans, and answers; code,
    identifiers, commands, logs, and proper nouns are not force-translated.
 
