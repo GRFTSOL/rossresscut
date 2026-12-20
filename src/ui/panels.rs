@@ -238,17 +238,25 @@ impl RossresscutApp {
                     } else {
                         color.gamma_multiply(0.5)
                     };
-                    let mut button = egui::Button::new(label)
+                    let button = egui::Button::new(label)
                         .fill(fill)
                         .wrap_mode(egui::TextWrapMode::Extend);
-                    if selected {
-                        button =
-                            button.stroke(egui::Stroke::new(1.5, ui.visuals().strong_text_color()));
-                    }
                     // Fill the row so the list edges line up, leaving one item
                     // gap on the right so the button does not touch the panel.
                     let width = (ui.available_width() - ui.spacing().item_spacing.x).max(0.0);
-                    if ui.add(button.min_size(egui::vec2(width, 0.0))).clicked() {
+                    let response = ui.add(button.min_size(egui::vec2(width, 0.0)));
+                    if selected {
+                        // Draw the outline inside the button rect. `Button::stroke`
+                        // adds the stroke width to the frame margin, which made the
+                        // selected row taller and shifted its checkbox vertically.
+                        ui.painter().rect_stroke(
+                            response.rect,
+                            ui.visuals().widgets.inactive.corner_radius,
+                            egui::Stroke::new(1.5, ui.visuals().strong_text_color()),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
+                    if response.clicked() {
                         let additive =
                             ui.input(|input| input.modifiers.command || input.modifiers.ctrl);
                         if additive {
