@@ -3,6 +3,17 @@
 Notable changes per release. Release notes with artifact checksums live on the
 GitHub releases page.
 
+## 0.5.1
+
+### Added
+
+- Settings has a new "Segments" tab; "Action after deleting a segment" selects whether the
+  previous (default) or next neighbouring segment is selected.
+
+### Changed
+
+- UI adjustment for the segment list selection.
+
 ## 0.5.0
 
 ### Added
