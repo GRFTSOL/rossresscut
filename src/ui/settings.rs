@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
+use crate::application::DeleteSelection;
 use crate::media::preview::PreviewBackend;
 
 use super::fonts::{font_definitions, install_icon_font};
@@ -246,6 +247,7 @@ pub(super) struct UiSettings {
     pub(super) preview_backend: PreviewBackend,
     pub(super) autosave_projects: bool,
     pub(super) subtitle_keep_partial: bool,
+    pub(super) delete_selects_previous: bool,
     pub(super) project_to_source_dir: bool,
     pub(super) project_directory: String,
     pub(super) export_chapters: bool,
@@ -278,6 +280,7 @@ pub(super) struct GeneralSettings {
     autosave_projects: bool,
     volume: u8,
     subtitle_keep_partial: bool,
+    delete_selects_previous: bool,
     project_to_source_dir: bool,
     project_directory: String,
     shortcuts: BTreeMap<String, String>,
@@ -296,6 +299,7 @@ impl Default for GeneralSettings {
             autosave_projects: defaults.autosave_projects,
             volume: defaults.volume,
             subtitle_keep_partial: defaults.subtitle_keep_partial,
+            delete_selects_previous: defaults.delete_selects_previous,
             project_to_source_dir: defaults.project_to_source_dir,
             project_directory: defaults.project_directory,
             shortcuts: defaults.shortcuts,
@@ -369,6 +373,7 @@ impl From<SettingsFile> for UiSettings {
             preview_backend: PreviewBackend::from_key(&preview.backend).unwrap_or_default(),
             autosave_projects: general.autosave_projects,
             subtitle_keep_partial: general.subtitle_keep_partial,
+            delete_selects_previous: general.delete_selects_previous,
             project_to_source_dir: general.project_to_source_dir,
             project_directory: general.project_directory,
             export_chapters: export.chapters,
@@ -393,6 +398,7 @@ impl From<&UiSettings> for SettingsFile {
                 font_index: settings.font_index,
                 autosave_projects: settings.autosave_projects,
                 subtitle_keep_partial: settings.subtitle_keep_partial,
+                delete_selects_previous: settings.delete_selects_previous,
                 project_to_source_dir: settings.project_to_source_dir,
                 project_directory: settings.project_directory.clone(),
                 shortcuts: settings.shortcuts.clone(),
@@ -465,6 +471,7 @@ impl From<LegacySettings> for UiSettings {
             preview_backend: PreviewBackend::default(),
             autosave_projects: true,
             subtitle_keep_partial: false,
+            delete_selects_previous: true,
             project_to_source_dir: true,
             project_directory: String::new(),
             export_chapters: legacy.export_chapters,
@@ -548,6 +555,18 @@ fn fill_missing_shortcuts(shortcuts: &mut BTreeMap<String, String>) {
     }
 }
 
+impl RossresscutApp {
+    /// Pushes the deletion neighbour preference into the application.
+    pub(super) fn apply_delete_selection_setting(&mut self) {
+        let selection = if self.settings.delete_selects_previous {
+            DeleteSelection::Previous
+        } else {
+            DeleteSelection::Next
+        };
+        self.application.set_delete_selection(selection);
+    }
+}
+
 impl UiSettings {
     pub(super) fn binding(&self, action: ShortcutAction) -> &str {
         self.shortcuts.get(action.key()).map_or("", String::as_str)
@@ -573,6 +592,7 @@ impl Default for UiSettings {
             preview_backend: PreviewBackend::default(),
             autosave_projects: true,
             subtitle_keep_partial: false,
+            delete_selects_previous: true,
             project_to_source_dir: true,
             project_directory: String::new(),
             export_chapters: true,
@@ -776,6 +796,28 @@ mod tests {
             parse_settings("[general]\n[preview]\nseek_step_micros = 999999999999\n[export]\n")
                 .expect("parse");
         assert_eq!(too_large.preview_seek_micros, MAX_PREVIEW_SEEK_MICROS);
+    }
+
+    #[test]
+    fn round_trips_the_delete_selection_behaviour() {
+        let settings = UiSettings {
+            delete_selects_previous: false,
+            ..Default::default()
+        };
+        let text = toml::to_string_pretty(&SettingsFile::from(&settings)).expect("serialize");
+        assert!(text.contains("delete_selects_previous = false"), "{text}");
+        assert!(
+            !parse_settings(&text)
+                .expect("parse")
+                .delete_selects_previous
+        );
+
+        // Config files written before the key existed default to the previous segment.
+        assert!(
+            parse_settings("[general]\n[export]\n")
+                .expect("parse")
+                .delete_selects_previous
+        );
     }
 
     #[test]

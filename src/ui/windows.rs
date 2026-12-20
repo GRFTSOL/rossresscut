@@ -54,6 +54,8 @@ pub(super) enum SettingsTab {
     General,
     /// Decoder backend and wheel step.
     Preview,
+    /// Segment deletion behaviour.
+    Segments,
     /// Output directory, chapters and encoding.
     Export,
     /// Keyboard bindings.
@@ -61,12 +63,19 @@ pub(super) enum SettingsTab {
 }
 
 impl SettingsTab {
-    const ALL: [Self; 4] = [Self::General, Self::Preview, Self::Export, Self::Shortcuts];
+    const ALL: [Self; 5] = [
+        Self::General,
+        Self::Preview,
+        Self::Segments,
+        Self::Export,
+        Self::Shortcuts,
+    ];
 
     fn label(self, strings: &Strings) -> &str {
         match self {
             Self::General => strings.general.as_str(),
             Self::Preview => strings.preview.as_str(),
+            Self::Segments => strings.segments_tab.as_str(),
             Self::Export => strings.export.as_str(),
             Self::Shortcuts => strings.shortcuts.as_str(),
         }
@@ -511,6 +520,7 @@ impl RossresscutApp {
             .show(ui, |ui| match self.settings_tab {
                 SettingsTab::General => self.general_settings_ui(ui, strings),
                 SettingsTab::Preview => self.preview_settings_ui(ui, strings),
+                SettingsTab::Segments => self.segment_settings_ui(ui, strings),
                 SettingsTab::Export => self.export_settings_ui(ui, strings),
                 SettingsTab::Shortcuts => self.shortcut_settings_ui(ui, strings),
             });
@@ -653,6 +663,38 @@ impl RossresscutApp {
                 self.settings.preview_seek_micros = (seconds * 1_000_000.0).round() as i64;
             }
         });
+    }
+
+    fn segment_settings_ui(&mut self, ui: &mut egui::Ui, strings: &Strings) {
+        let mut select_previous = self.settings.delete_selects_previous;
+        ui.horizontal(|ui| {
+            ui.label(strings.delete_segment_selection.as_str());
+            let selected_text = if select_previous {
+                strings.delete_select_previous.as_str()
+            } else {
+                strings.delete_select_next.as_str()
+            };
+            egui::ComboBox::from_id_salt("delete_selection")
+                .selected_text(selected_text)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut select_previous,
+                        true,
+                        strings.delete_select_previous.as_str(),
+                    );
+                    ui.selectable_value(
+                        &mut select_previous,
+                        false,
+                        strings.delete_select_next.as_str(),
+                    );
+                });
+        })
+        .response
+        .on_hover_text(strings.delete_segment_selection_hint.as_str());
+        if select_previous != self.settings.delete_selects_previous {
+            self.settings.delete_selects_previous = select_previous;
+            self.apply_delete_selection_setting();
+        }
     }
 
     fn export_settings_ui(&mut self, ui: &mut egui::Ui, strings: &Strings) {

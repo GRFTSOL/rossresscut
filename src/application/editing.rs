@@ -6,7 +6,7 @@ use crate::domain::segment::{Segment, SegmentId, TimelineError};
 use crate::domain::time::Timestamp;
 
 use super::playback::clamp_position;
-use super::{Application, Markers, SegmentCommandError, TimelineSnapshot};
+use super::{Application, DeleteSelection, Markers, SegmentCommandError, TimelineSnapshot};
 
 const MAX_HISTORY: usize = 200;
 
@@ -380,10 +380,16 @@ impl Application {
         self.selected_segment = Some(segments[index].id());
     }
 
+    /// Sets which neighbouring segment is selected after deleting segments.
+    pub fn set_delete_selection(&mut self, selection: DeleteSelection) {
+        self.delete_selection = selection;
+    }
+
     /// Removes the selected segments.
     ///
-    /// The primary selection moves to the next segment in output order, or the
-    /// previous one when the removed range was last.
+    /// The primary selection moves to the neighbour chosen by
+    /// [`DeleteSelection`], falling back to the other side at the ends of the
+    /// timeline.
     pub fn remove_selected_segment(&mut self) -> Option<Segment> {
         self.remove_selected_segments()
     }
@@ -398,16 +404,16 @@ impl Application {
             self.timeline.remove(*id);
         }
         self.selection.clear();
-        self.selected_segment = self
-            .timeline
-            .segments()
-            .get(index)
-            .or_else(|| {
-                index
-                    .checked_sub(1)
-                    .and_then(|index| self.timeline.segments().get(index))
-            })
-            .map(|segment| segment.id());
+        let segments = self.timeline.segments();
+        let previous = index
+            .checked_sub(1)
+            .and_then(|previous| segments.get(previous));
+        let next = segments.get(index);
+        self.selected_segment = match self.delete_selection {
+            DeleteSelection::Previous => previous.or(next),
+            DeleteSelection::Next => next.or(previous),
+        }
+        .map(|segment| segment.id());
         Some(first)
     }
 

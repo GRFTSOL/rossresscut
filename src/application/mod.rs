@@ -103,6 +103,16 @@ impl fmt::Display for SegmentCommandError {
 
 impl std::error::Error for SegmentCommandError {}
 
+/// Which neighbouring segment becomes selected after deleting segments.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DeleteSelection {
+    /// Select the previous segment, falling back to the next one at the start.
+    #[default]
+    Previous,
+    /// Select the next segment, falling back to the previous one at the end.
+    Next,
+}
+
 /// Temporary in / out markers used to create a segment.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Markers {
@@ -130,6 +140,7 @@ pub struct Application {
     markers: Markers,
     selected_segment: Option<SegmentId>,
     selection: BTreeSet<SegmentId>,
+    delete_selection: DeleteSelection,
     clipboard: Vec<Segment>,
     chapter_titles: BTreeMap<SegmentId, String>,
     hidden_chapters: BTreeSet<SegmentId>,

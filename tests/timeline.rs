@@ -5,7 +5,7 @@ mod common;
 use std::path::PathBuf;
 
 use common::{fixture, wait_for_ready};
-use rossresscut::application::{Application, SegmentCommandError};
+use rossresscut::application::{Application, DeleteSelection, SegmentCommandError};
 use rossresscut::domain::segment::{SegmentId, Timeline};
 use rossresscut::domain::time::Timestamp;
 
@@ -236,6 +236,33 @@ fn removes_selected_segment_and_selects_a_neighbour() {
 
     assert_eq!(application.timeline().len(), 1);
     assert_eq!(application.selected_segment(), Some(second));
+}
+
+#[test]
+fn delete_selection_chooses_the_previous_or_next_neighbour() {
+    let mut application = Application::new();
+    application.open_media(fixture("sample-keyframes.mp4"));
+    wait_for_ready(&mut application);
+
+    application.set_in_point(micros(0));
+    application.set_out_point(micros(500_000));
+    let first = application.add_segment().expect("first segment");
+    application.set_in_point(micros(1_000_000));
+    application.set_out_point(micros(1_500_000));
+    let second = application.add_segment().expect("second segment");
+    application.set_in_point(micros(2_000_000));
+    application.set_out_point(micros(2_500_000));
+    let third = application.add_segment().expect("third segment");
+
+    // Previous is the default.
+    application.select_segment(Some(second));
+    application.remove_selected_segment();
+    assert_eq!(application.selected_segment(), Some(first));
+
+    application.set_delete_selection(DeleteSelection::Next);
+    application.select_segment(Some(first));
+    application.remove_selected_segment();
+    assert_eq!(application.selected_segment(), Some(third));
 }
 
 #[test]

@@ -127,11 +127,13 @@ The UI is not allowed to modify domain state directly.
 - The View menu provides toggles for "Show batch queue" and "Show playback info"; the
   settings entry is in the Tools menu.
 - Settings is a separate operating-system window (a second egui viewport); it is no
-  longer embedded in the main window and no longer uses collapsible groups, but four
-  tabs: "General / Preview / Export / Shortcuts"; each tab contains only one vertical
-  scroll area. The window uses the same custom-drawn title bar style as the main window
-  (centered title + close). Shortcuts are laid out in two paired columns; clicking a
-  binding starts recording, and pressing Backspace during recording clears it.
+  longer embedded in the main window and no longer uses collapsible groups, but five
+  tabs: "General / Preview / Segments / Export / Shortcuts"; each tab contains only one
+  vertical scroll area. The window uses the same custom-drawn title bar style as the main
+  window (centered title + close). Shortcuts are laid out in two paired columns; clicking
+  a binding starts recording, and pressing Backspace during recording clears it.
+- The "Segments" tab chooses which neighbouring segment is selected after deleting a
+  segment: previous (default) or next.
 - The "Preview" tab provides decoder backend selection: libmpv's `auto-safe` / `auto` /
   `d3d11va` / `nvdec` / `cuda` / `vaapi` / `no` (only items available on the current
   platform are listed) plus external FFmpeg; switching rebuilds the preview immediately.

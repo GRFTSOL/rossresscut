@@ -225,6 +225,7 @@ impl RossresscutApp {
         app.application.set_volume(volume);
         app.application
             .set_preview_backend(app.settings.preview_backend);
+        app.apply_delete_selection_setting();
         match initial_paths.as_slice() {
             [] => {}
             [path] => app.open_path(path.clone()),
