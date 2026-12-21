@@ -78,6 +78,9 @@ reference them anymore.
   integration test executables live under `target\debug\deps`, so the DLL must be copied there
   as well.
 - **FFmpeg / FFprobe**: `ffmpeg.exe` and `ffprobe.exe` live in `C:\bin` and are on `PATH`.
+- **Node.js**: `node.exe` (v24.22.1) and `pnpm` live in `C:\bin` and are on `PATH`; use
+  them for `fuck-u-code` and other Node-based development tools instead of the Node bundled
+  with Zed. `npm` / `npx` are not on `PATH`.
 - **GitHub CLI**: `gh` is installed in `C:\bin` and authenticated for releases; use
   `gh release create` / `gh release edit` as described in `RELEASING.md`. Never print or
   commit the authentication token.
