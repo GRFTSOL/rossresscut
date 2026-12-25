@@ -131,6 +131,15 @@ gh release create v0.5.0 \
 - This workflow does not run `./scripts/check.sh`: the Rust in the container is the
   Arch rolling release, so fmt / clippy / tests are handled by the `CI` workflow on
   push.
+- To rebuild a package for an existing Release without bumping the app version (for
+  example after a `pkgrel` bump or a runtime dependency migration), commit the
+  packaging change on `main`, dispatch the workflow with the existing tag, and then
+  delete the superseded package assets from the Release:
+
+  ```bash
+  gh workflow run Release --repo GRFTSOL/rossresscut --ref main \
+    -f release_tag=v0.5.1
+  ```
 - It is still only suitable for source/private channel releases; the AUR needs a
   separate PKGBUILD based on a tagged tarball.
 
@@ -143,7 +152,7 @@ The package declares the following `depends`:
 - `xdg-desktop-portal`: file open / save dialogs (the xdg-portal backend of `rfd`)
 - `mesa` / `libglvnd` / `wayland` / `libxkbcommon`: wgpu / winit / EGL
 - `alsa-lib`: audio output
-- `glibc` / `gcc-libs`
+- `glibc` / `libgcc`
 
 `optdepends`:
 
@@ -170,12 +179,14 @@ by mpv's `hwdec`.
 ## 6. Windows
 
 Pushing a `v*` tag also runs the `windows-package` job in the `Release`
-workflow. It runs on `windows-latest`, fetches a pinned libmpv build from
-`zhongfly/mpv-winbuild` and a pinned FFmpeg build from
-`FFmpeg-Builds/FFmpeg-Builds`, verifies the SHA-256 of both archives, generates
-`mpv.lib`, and runs `./scripts/package-windows.sh`; the zip is then attached to
-the existing release. The pinned versions are constants in the workflow and
-must be bumped as a separate change.
+workflow. It runs on `windows-latest`, resolves the current `mpv-dev-x86_64-*.7z`
+archive from `zhongfly/mpv-winbuild` and the current `ffmpeg-*-win64-gpl.zip`
+archive from `FFmpeg-Builds/FFmpeg-Builds` through the GitHub API, verifies both
+archives against the checksum files published in the same Release
+(`sha256.txt` / `checksums.sha256`), generates `mpv.lib`, and runs
+`./scripts/package-windows.sh`; the zip is then attached to the existing release.
+Upstream prunes dated Releases, so the workflow does not hard-code archive names
+or versions; the resolved tags and archive names are printed in the job log.
 
 The job runs `cargo test --no-default-features` and packs with
 `PACKAGE_SKIP_CHECKS=1`: `windows-latest` has no Vulkan runtime, so tests that

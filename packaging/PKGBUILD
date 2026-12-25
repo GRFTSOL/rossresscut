@@ -11,15 +11,15 @@
 
 pkgname=rossresscut
 pkgver=0.5.1
-pkgrel=1
+pkgrel=2
 pkgdesc='Native lossless media cutting tool built with Rust and egui'
 arch=('x86_64')
 license=('GPL-3.0-or-later')
 depends=(
   'alsa-lib'
   'ffmpeg'
-  'gcc-libs'
   'glibc'
+  'libgcc'
   'libglvnd'
   'libxkbcommon'
   'mesa'

@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach the Linux package to (optional)
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -86,7 +91,7 @@ jobs:
   attach-to-release:
     name: Attach package to the release
     needs: linux-package
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,7 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
@@ -145,35 +150,55 @@ jobs:
       - name: Fetch libmpv and FFmpeg
         shell: bash
         env:
-          # Pinned so a released package cannot change underneath the tag.
-          MPV_BUILD_TAG: 2026-11-23-1eb941fdb9
-          MPV_DEV_ARCHIVE: mpv-dev-x86_64-20261123-git-1eb941fdb9.7z
-          MPV_DEV_SHA256: ef1ef7d2b405d2fb9defa9e6c3347e80ac8566190a37f85f0b4831988ed2c61a
-          # zhongfly's ffmpeg archive ships ffmpeg.exe only, so FFmpeg comes
-          # from the full BtbN build instead.
-          FFMPEG_BUILD_TAG: autobuild-2026-12-14-12-45
-          FFMPEG_ARCHIVE: ffmpeg-N-129980-g60a52807d7-win64-gpl.zip
-          FFMPEG_SHA256: c161229e3f27315f0749fb5e88ecf9f7773c713cf3c62a8228e56e57c75707c0
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -sSfL \
-            "https://github.com/zhongfly/mpv-winbuild/releases/download/$MPV_BUILD_TAG/$MPV_DEV_ARCHIVE" \
-            -o "$MPV_DEV_ARCHIVE"
-          curl -sSfL \
-            "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/$FFMPEG_BUILD_TAG/$FFMPEG_ARCHIVE" \
-            -o "$FFMPEG_ARCHIVE"
+          # Upstream prunes dated release assets, so resolve the current release
+          # and archive names from the GitHub API instead of hard-coding them.
+          mpv_tag=$(gh release view --repo zhongfly/mpv-winbuild --json tagName --jq .tagName)
+          mpv_asset=$(gh release view --repo zhongfly/mpv-winbuild --json assets \
+            --jq '.assets[].name' | grep -E '^mpv-dev-x86_64-[0-9]+-git-[0-9a-f]+\.7z$' | head -n 1 || true)
+          # zhongfly's ffmpeg archive ships ffmpeg.exe only, so FFmpeg comes
+          # from the full BtbN build instead.
+          ffmpeg_tag=$(gh release view --repo FFmpeg-Builds/FFmpeg-Builds --json tagName --jq .tagName)
+          ffmpeg_asset=$(gh release view --repo FFmpeg-Builds/FFmpeg-Builds --json assets \
+            --jq '.assets[].name' | grep -E '^ffmpeg-.*-win64-gpl\.zip$' | head -n 1 || true)
+          if [[ -z $mpv_asset ]]; then
+            echo "error: no x86_64 mpv-dev archive in zhongfly/mpv-winbuild $mpv_tag" >&2
+            exit 1
+          fi
+          if [[ -z $ffmpeg_asset ]]; then
+            echo "error: no win64-gpl archive in FFmpeg-Builds/FFmpeg-Builds $ffmpeg_tag" >&2
+            exit 1
+          fi
+          echo "libmpv: $mpv_tag / $mpv_asset"
+          echo "FFmpeg: $ffmpeg_tag / $ffmpeg_asset"
+
+          downloads=deps/downloads
+          mkdir -p "$downloads"
+          gh release download "$mpv_tag" --repo zhongfly/mpv-winbuild \
+            --pattern "$mpv_asset" --pattern sha256.txt --dir "$downloads" --clobber
+          gh release download "$ffmpeg_tag" --repo FFmpeg-Builds/FFmpeg-Builds \
+            --pattern "$ffmpeg_asset" --pattern checksums.sha256 --dir "$downloads" --clobber
+
           check_sum() {
-            local file=$1 expected=$2 actual
+            local file=$1 checksums=$2 name expected actual
+            name=$(basename "$file")
+            expected=$(awk -v name="$name" '$2 == name { print $1; exit }' "$checksums")
+            if [[ -z $expected ]]; then
+              echo "error: $name is missing from $checksums" >&2
+              exit 1
+            fi
             actual=$(sha256sum "$file" | cut -d' ' -f1)
             if [[ $actual != "$expected" ]]; then
               echo "error: $file checksum mismatch" >&2
               exit 1
             fi
           }
-          check_sum "$MPV_DEV_ARCHIVE" "$MPV_DEV_SHA256"
-          check_sum "$FFMPEG_ARCHIVE" "$FFMPEG_SHA256"
-          7z x -y "$MPV_DEV_ARCHIVE" -odeps/mpv > /dev/null
-          7z x -y "$FFMPEG_ARCHIVE" -odeps/ffmpeg > /dev/null
+          check_sum "$downloads/$mpv_asset" "$downloads/sha256.txt"
+          check_sum "$downloads/$ffmpeg_asset" "$downloads/checksums.sha256"
+          7z x -y "$downloads/$mpv_asset" -odeps/mpv > /dev/null
+          7z x -y "$downloads/$ffmpeg_asset" -odeps/ffmpeg > /dev/null
           for name in libmpv-2.dll ffmpeg.exe ffprobe.exe; do
             if ! find deps -name "$name" -print -quit | grep -q .; then
               echo "error: $name is missing from the downloaded archives" >&2

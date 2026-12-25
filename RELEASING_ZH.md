@@ -116,6 +116,14 @@ gh release create v0.5.0 \
   ```
 - 该 workflow 不跑 `./scripts/check.sh`：容器里的 Rust 是 Arch 滚动版，
   fmt / clippy / 测试由 `CI` workflow 在 push 时负责。
+- 不提升应用版本、只为已有 Release 重新打包时（例如提升 `pkgrel` 或迁移运行时依赖），
+  在 `main` 上提交打包改动后用已有 tag 手动触发 workflow，随后从 Release 删除被替代的
+  旧包附件：
+
+  ```bash
+  gh workflow run Release --repo GRFTSOL/rossresscut --ref main \
+    -f release_tag=v0.5.1
+  ```
 - 仍然只适合源码/私有渠道发布；AUR 需要基于 tagged tarball 的独立 PKGBUILD。
 
 ## 4. 运行时依赖
@@ -127,7 +135,7 @@ gh release create v0.5.0 \
 - `xdg-desktop-portal`：文件打开 / 保存对话框（`rfd` 的 xdg-portal 后端）
 - `mesa` / `libglvnd` / `wayland` / `libxkbcommon`：wgpu / winit / EGL
 - `alsa-lib`：音频输出
-- `glibc` / `gcc-libs`
+- `glibc` / `libgcc`
 
 `optdepends`：
 
@@ -149,10 +157,13 @@ gh release create v0.5.0 \
 ## 6. Windows
 
 推送 `v*` tag 后，`Release` workflow 还会运行 `windows-package` job：在
-`windows-latest` 上从 `zhongfly/mpv-winbuild` 拉取固定版本的 libmpv、从
-`FFmpeg-Builds/FFmpeg-Builds` 拉取固定版本的 FFmpeg，校验两个压缩包的 SHA-256，
-生成 `mpv.lib`，再执行 `./scripts/package-windows.sh`，最后把 zip 附加到已存在的
-Release。固定版本是 workflow 中的常量，升级时必须作为独立变更处理。
+`windows-latest` 上通过 GitHub API 解析 `zhongfly/mpv-winbuild` 当前的
+`mpv-dev-x86_64-*.7z` 与 `FFmpeg-Builds/FFmpeg-Builds` 当前的
+`ffmpeg-*-win64-gpl.zip`，使用同一个 Release 中发布的校验文件（`sha256.txt` /
+`checksums.sha256`）校验两个压缩包，生成 `mpv.lib`，再执行
+`./scripts/package-windows.sh`，最后把 zip 附加到已存在的 Release。上游会清理旧的
+日期 Release，因此 workflow 不写死压缩包名与版本；解析到的 tag 与压缩包名会打印在
+job 日志中。
 
 该 job 跑 `cargo test --no-default-features`，并用 `PACKAGE_SKIP_CHECKS=1`
 打包：`windows-latest` 没有 Vulkan 运行时，加载 `libmpv-2.dll` 的测试在那里无法启动。
